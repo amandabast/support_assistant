@@ -94,6 +94,30 @@ function showResult(data) {
   if (data.toolUsed === 'get_approved_help_article') {
     parts.push(node('p', 'Used tool: Get approved help article', 'tool-note'));
   }
+  const relatedLabel = data.relatedReviewed ? 'Agent-reviewed matches' : 'Matched by version and keywords';
+  parts.push(node('h3', 'Related completed tickets', 'result-subhead'));
+  if (!data.relatedTickets.length) {
+    const empty = data.status === 'clarify' ? 'Verify the connector version before comparing past cases.' :
+      data.relatedReviewed ? 'The agent found no meaningful match among the candidates.' :
+      'No completed ticket matched the version and failure keywords in the last 30 days.';
+    parts.push(node('p', empty, 'detail'));
+  } else {
+    parts.push(node('p', relatedLabel + ' · Context only, not approved guidance', 'detail'));
+    const related = node('ul', null, 'evidence');
+    for (const ticket of data.relatedTickets) {
+      const item = node('li');
+      const card = node('details');
+      card.append(
+        node('summary', ticket.id + ' · ' + ticket.title),
+        node('p', 'Version ' + ticket.version + ' · Completed ' + ticket.completedOn, 'source-file'),
+        node('p', ticket.why || 'Shared keywords: ' + ticket.matchedKeywords.join(', ')),
+        node('p', ticket.summary, 'detail')
+      );
+      item.append(card);
+      related.append(item);
+    }
+    parts.push(related);
+  }
   result.replaceChildren(...parts);
 }
 

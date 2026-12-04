@@ -1,0 +1,53 @@
+{
+  "asOf": "2026-12-04",
+  "tickets": [
+    {
+      "id": "HIST-201",
+      "title": "Source connection failed before the overnight sync",
+      "version": "2.4.1",
+      "status": "Completed",
+      "completedOn": "2026-12-02",
+      "summary": "The run could not establish a connection to the source before processing started. A restart did not help. A later run completed and the technician verified the dashboard refreshed."
+    },
+    {
+      "id": "HIST-202",
+      "title": "Source connection succeeded; sync timed out during processing",
+      "version": "2.4.1",
+      "status": "Completed",
+      "completedOn": "2026-12-03",
+      "summary": "The connector established a connection to the source, but the sync timed out after rows started processing. The support team documented a processing issue, not a connection failure."
+    },
+    {
+      "id": "HIST-203",
+      "title": "Source connection failed on 2.5.0",
+      "version": "2.5.0",
+      "status": "Completed",
+      "completedOn": "2026-11-29",
+      "summary": "The run could not establish a connection to the source and restarting did not help. Support recorded the incident after service recovered. No approved troubleshooting steps were published."
+    },
+    {
+      "id": "HIST-204",
+      "title": "Source connection failed on 2.4.1 in October",
+      "version": "2.4.1",
+      "status": "Completed",
+      "completedOn": "2026-10-27",
+      "summary": "The run could not establish a connection to the source. Excluded from the 30-day lookback."
+    },
+    {
+      "id": "HIST-205",
+      "title": "Source connection failure still under investigation",
+      "version": "2.4.1",
+      "status": "In progress",
+      "completedOn": null,
+      "summary": "The run could not establish a connection to the source. The ticket is not completed."
+    },
+    {
+      "id": "HIST-206",
+      "title": "Dashboard export missing column headings",
+      "version": "2.4.1",
+      "status": "Completed",
+      "completedOn": "2026-12-02",
+      "summary": "A CSV export omitted column headings. The overnight sync itself succeeded."
+    }
+  ]
+}

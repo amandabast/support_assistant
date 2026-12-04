@@ -1,6 +1,6 @@
 # Version-aware support assistant
 
-A local demo for an integration support technician investigating a failed overnight sync. The technician gets one suggested next step, its supporting evidence, and a clear handoff when there is no applicable guidance.
+A local demo for an integration support technician investigating a failed overnight sync. The technician gets one suggested next step, its supporting evidence, and a clear handoff when there is no applicable guidance. Related completed tickets are shown separately as context.
 
 ## Run the demo
 

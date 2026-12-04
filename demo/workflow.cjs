@@ -1,3 +1,4 @@
+const { findCandidates, chooseRelated, displayLimit } = require('./related-tickets.cjs');
 const manualReview = 'Route this ticket to manual support review.';
 
 function makePlan({ ticket, log, additionalEvidence = [], attemptedActions, catalog }) {
@@ -56,13 +57,17 @@ function hasExactCitations(ids, evidence) {
 
 async function runWorkflow(input, generateNote) {
   const plan = makePlan(input);
+  const candidates = plan.status === 'clarify' ? [] : findCandidates(input);
+  plan.relatedTickets = candidates.slice(0, displayLimit);
   if (plan.status !== 'recommend') return { ...plan, mode: 'Rules check' };
   if (!generateNote) return { ...plan, mode: 'Rules only · API key not configured' };
   try {
-    const note = await generateNote(plan.evidence);
+    const note = await generateNote(plan.evidence, candidates);
     const rationale = note?.rationale?.trim();
-    if (rationale && rationale.length < 300 && hasExactCitations(note.evidence_ids, plan.evidence)) {
-      return { ...plan, modelRationale: rationale, toolUsed: note.toolUsed, mode: 'Agents SDK · live explanation' };
+    const related = chooseRelated(candidates, note?.related_tickets);
+    if (rationale && rationale.length < 300 && hasExactCitations(note.evidence_ids, plan.evidence) && related) {
+      return { ...plan, relatedTickets: related, relatedReviewed: true, modelRationale: rationale,
+        toolUsed: note.toolUsed, mode: 'Agents SDK · live explanation' };
     }
   } catch {
     // An API failure never hides the verified recommendation.

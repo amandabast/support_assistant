@@ -4,7 +4,7 @@ const { makePlan, runWorkflow } = require('../workflow.cjs');
 const { articles, cases, workflowInput } = require('../cases.cjs');
 const inputFor = id => workflowInput(cases.find(c => c.id === id));
 const input = inputFor('verified');
-const apiNote = { rationale: 'The failed run is on version 2.4.1 and the 2.4 guide applies. Restart was already tried.', evidence_ids: ['ticket', 'log', 'kb-24'] };
+const apiNote = { rationale: 'The failed run is on version 2.4.1 and the 2.4 guide applies. Restart was already tried.', evidence_ids: ['ticket', 'log', 'kb-24'], related_tickets: [] };
 
 test('selects the compatible action and excludes restart', () => {
   const plan = makePlan(input);
@@ -97,4 +97,16 @@ test('a matching article whose step was already tried is not recommended again',
   assert.equal(result.reason, 'steps_tried');
   assert.equal(result.nextStep, 'Route this ticket to manual support review.');
   assert.match(result.evidence[0].text, /Checked the connector’s connection status/);
+});
+
+test('model cannot return tickets outside the filtered candidates, and may abstain', async () => {
+  const fallback = await runWorkflow(input, async () => ({
+    ...apiNote, related_tickets: [{ id: 'HIST-203', why: 'The keywords match, but not the version.' }]
+  }));
+  assert.match(fallback.mode, /^Rules only/);
+  assert.ok(!fallback.relatedReviewed);
+  assert.deepEqual(fallback.relatedTickets.map(t => t.id).sort(), ['HIST-201', 'HIST-202']);
+  const abstained = await runWorkflow(input, async () => apiNote);
+  assert.equal(abstained.relatedReviewed, true);
+  assert.deepEqual(abstained.relatedTickets, []);
 });

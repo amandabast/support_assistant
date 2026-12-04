@@ -34,13 +34,16 @@ test('serves the page, lists the fixtures and labels keyless replies rules only'
   assert.equal(out.status, 'recommend');
   assert.match(out.mode, /Rules only/);
   assert.equal(out.toolUsed, undefined);
+  assert.deepEqual(out.relatedTickets.map(t => t.id).sort(), ['HIST-201', 'HIST-202']);
+  assert.ok(!out.relatedReviewed);
 });
 
 test('returns the generated explanation and real adapter tool marker with a valid result', async t => {
   const root = await start(t, { generateNote: async evidence => ({
     rationale: 'Version 2.4.1 matches the help article.',
     evidence_ids: evidence.map(source => source.id),
-    toolUsed: 'get_approved_help_article'
+    toolUsed: 'get_approved_help_article',
+    related_tickets: [{ id: 'HIST-201', why: 'Both failed before connecting to the source.' }]
   }) });
   const out = await (await suggest(root, 'verified')).json();
   assert.equal(out.toolUsed, 'get_approved_help_article');
@@ -48,6 +51,9 @@ test('returns the generated explanation and real adapter tool marker with a vali
   assert.match(out.modelRationale, /2\.4\.1/);
   assert.match(out.nextStep, /check the connection status/);
   assert.deepEqual(out.evidence.map(e => e.id), ['ticket', 'log', 'kb-24']);
+  assert.equal(out.relatedReviewed, true);
+  assert.deepEqual(out.relatedTickets.map(t => t.id), ['HIST-201']);
+  assert.match(out.relatedTickets[0].why, /before connecting/);
 });
 
 test('no article, missing version, and repeated action skip the model and preserve their distinct results', async t => {
@@ -68,12 +74,15 @@ test('no article, missing version, and repeated action skip the model and preser
       assert.equal(out.nextStep, 'Route this ticket to manual support review.');
     } else {
       assert.equal(out.nextStep, 'Can you confirm the installed connector version?');
+      assert.deepEqual(out.relatedTickets, []);
     }
     assert.equal(typeof out.detail, 'string');
     const search = out.evidence.find(e => e.id === 'help-search');
     if (id === 'no_article') {
       assert.match(out.detail, /No approved help article covers connector version 2\.5\.0/);
       assert.match(search.text, /2\.4\.x.*None covers 2\.5\.0/);
+      assert.deepEqual(out.relatedTickets.map(t => t.id), ['HIST-203']);
+      assert.ok(!out.relatedReviewed);
       assert.ok(!out.evidence.some(e => e.kind === 'Mock help article'));
     } else if (id === 'empty_kb') {
       assert.match(out.detail, /returned no articles/);

@@ -7,10 +7,11 @@ import { OpenAIProvider } from '@openai/agents';
 import { createAgentNote } from '../agent.mjs';
 import { cases, workflowInput } from '../cases.cjs';
 import workflow from '../workflow.cjs';
+import related from '../related-tickets.cjs';
 
 test('actual SDK Runner makes a read-only tool call before accepting a structured explanation', async t => {
   const received = [];
-  const answer = { rationale: 'The log version matches the approved 2.4.x article; restarting was already tried.', evidence_ids: ['ticket', 'log', 'kb-24'] };
+  const answer = { rationale: 'The log version matches the approved 2.4.x article; restarting was already tried.', evidence_ids: ['ticket', 'log', 'kb-24'], related_tickets: [{ id: 'HIST-201', why: 'Neither run could connect before processing.' }] };
   const server = createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -36,8 +37,9 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
   t.after(() => server.close());
   const provider = new OpenAIProvider({ apiKey: 'local-test-only', baseURL: 'http://127.0.0.1:' + server.address().port + '/v1' });
   const generate = createAgentNote({ model: 'gpt-4.1-mini-2025-04-14', modelProvider: provider });
-  const plan = workflow.makePlan(workflowInput(cases[0]));
-  const result = await generate(plan.evidence);
+  const input = workflowInput(cases[0]);
+  const plan = workflow.makePlan(input);
+  const result = await generate(plan.evidence, related.findCandidates(input));
 
   assert.equal(received.length, 2);
   assert.equal(received[0].path, '/v1/responses');
@@ -46,7 +48,10 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
   assert.ok(instructions.length > 0);
   assert.equal(received[0].body.instructions, instructions);
   assert.equal(received[0].body.tool_choice.name, 'get_approved_help_article');
-  assert.ok(!JSON.stringify(received[0].body.input).includes('kb-24'));
+  const request = JSON.stringify(received[0].body.input);
+  assert.doesNotMatch(request, /kb-24|HIST-20[3-6]/);
+  assert.match(request, /HIST-201/);
+  assert.match(request, /HIST-202/);
   const callOutput = received[1].body.input.find(i => i.type === 'function_call_output');
   assert.match(JSON.stringify(received[0].body.input), /connector_version=2\.4\.1/);
   assert.match(JSON.stringify(callOutput), /kb-24/);
@@ -55,4 +60,5 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
   assert.equal(result.toolUsed, 'get_approved_help_article');
   assert.deepEqual(result.evidence_ids, answer.evidence_ids);
   assert.equal(result.rationale, answer.rationale);
+  assert.deepEqual(result.related_tickets, answer.related_tickets);
 });
