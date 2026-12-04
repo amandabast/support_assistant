@@ -2,9 +2,9 @@ const { createServer } = require('node:http');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { cases, workflowInput } = require('./cases.cjs');
-const { runWorkflow } = require('../src/workflow.cjs');
+const { runWorkflow } = require('./workflow.cjs');
 const { readArticle } = require('./fixtures/source-files.cjs');
-const { defaultModel } = require('../src/openai.cjs');
+const defaultModel = 'gpt-4.1-mini-2025-04-14';
 
 const staticFiles = {
   '/': ['index.html', 'text/html'],
@@ -43,7 +43,6 @@ async function readJson(req) {
 // review is a technician handoff, not an automatically executed action.
 function presentPlan(plan, c) {
   const evidence = plan.evidence?.map(e => {
-    if (e.kind === 'Jira ticket') return { ...e, kind: 'Mock ticket' };
     if (e.id === 'log') {
       const excerpt = e.text.split('\n').find(line => line.startsWith('message='))?.slice(8);
       const version = e.version ? 'Connector version ' + e.version + '.' : 'Connector version not recorded.';

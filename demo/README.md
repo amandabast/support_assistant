@@ -13,7 +13,7 @@ Open http://127.0.0.1:3000. Add your own project key to **demo/.env** locally:
 OPENAI_API_KEY=YOUR_KEY_HERE
 ```
 
-The .env file is ignored by Git and not served by the app. Restart after editing it. The HTTP server binds to 127.0.0.1, accepts only prewritten fixture IDs from the browser, does not store tickets, and has no Jira or Confluence integration. SDK tracing is disabled for this demo.
+The .env file is ignored by Git and not served by the app. Restart after editing it. The HTTP server binds to 127.0.0.1, accepts only prewritten fixture IDs from the browser, does not store tickets, and does not connect to external ticketing or documentation tools. SDK tracing is disabled for this demo.
 
 ## Quick checks
 
@@ -28,7 +28,7 @@ The .env file is ignored by Git and not served by the app. Restart after editing
 
 - [Failed-run logs](fixtures/logs/) are separate text files. The demo reads the version from the actual log field, and the ticket shows the full log.
 - [Troubleshooting articles](fixtures/kb/) are local demo equivalents of the sandbox knowledge base. Expand an article under **Help search** to inspect it. The SDK tool reads the complete approved article from the local file.
-- The search results deliberately have no article tagged for 2.5.x. General restart guidance is not a match. The demo never calls Jira or Confluence live.
+- The search results deliberately have no article tagged for 2.5.x. General restart guidance is not a match. All source reads are local.
 
 ## Recording guide
 
@@ -44,12 +44,11 @@ Close with: “The technician stays in the ticket and makes the decision. The as
 
 ## Implementation
 
-`public/` holds the simulated ticket view. `server.cjs` handles the **Suggest next step** request. `cases.cjs` maps synthetic tickets to the shared policy in `../src/workflow.cjs`. If the policy finds one approved action, `agent.mjs` runs the [Markdown instructions](support-agent-instructions.md) through the OpenAI Agents SDK. The tool can only retrieve the article that code approved; it cannot write to a ticket or choose an incompatible article. The visible tool marker is derived from the run's actual tool call. The browser renders the approved action and the separately validated explanation.
+`public/` holds the simulated ticket view. `server.cjs` handles the **Suggest next step** request. `cases.cjs` maps synthetic tickets to the version and recommendation rules in `workflow.cjs`. If the policy finds one approved action, `agent.mjs` runs the [Markdown instructions](support-agent-instructions.md) through the OpenAI Agents SDK. The tool can only retrieve the article that code approved; it cannot write to a ticket or choose an incompatible article. The visible tool marker is derived from the run's actual tool call. The browser renders the approved action and the separately validated explanation.
 
-To revise the demo prompt, edit `demo/support-agent-instructions.md` and restart the server. It is the full SDK prompt and is loaded server-side. Keep version matching and manual-review decisions in the shared policy code, not in the prompt. The optional Forge sidebar is unchanged.
+To revise the demo prompt, edit `demo/support-agent-instructions.md` and restart the server. It is the full SDK prompt and is loaded server-side. Keep version matching and manual-review decisions in the policy code, not in the prompt.
 
 ```bash
-npm test
 npm --prefix demo test
 ```
 

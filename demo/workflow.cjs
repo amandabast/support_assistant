@@ -1,48 +1,8 @@
-const {
-  marker, attemptedLine, connectionAttemptedLine, syntheticTicket, logs, deployment, articles, edgeScenarios
-} = require('./fixtures.cjs');
+const { articles } = require('./evidence.cjs');
 
-function descriptionText(node) {
-  if (typeof node === 'string') return node;
-  if (!node || typeof node !== 'object') return '';
-  if (node.type === 'text') return node.text || '';
-  return Array.isArray(node.content) ? node.content.map(descriptionText).join(' ') : '';
-}
-
-function optionalScenario(key, raw) {
-  if (!raw || !/^[A-Z][A-Z0-9_]*-\d+$/.test(key)) return null;
-  try {
-    const mapping = JSON.parse(raw);
-    if (!mapping || Array.isArray(mapping) || typeof mapping !== 'object' || !Object.hasOwn(mapping, key)) return null;
-    return edgeScenarios.includes(mapping[key]) ? mapping[key] : null;
-  } catch {
-    return null;
-  }
-}
-
-function readDemoContext(extension, env) {
-  const issue = extension?.issue;
-  const verified = (env.DEMO_VERIFIED_ISSUE || '').trim().toUpperCase();
-  const missing = (env.DEMO_MISSING_ISSUE || '').trim().toUpperCase();
-  const key = issue?.key;
-  if (!verified || !missing || verified === missing || !key || !/^\d+$/.test(String(issue?.id ?? ''))) return null;
-  const scenario = key === verified ? 'verified' : key === missing ? 'missing' : optionalScenario(key, env.DEMO_EDGE_ISSUES);
-  return scenario ? { key, id: String(issue.id), scenario } : null;
-}
-
-function makePlan({ description, scenario, catalog = articles, log = logs[scenario] }) {
-  const text = descriptionText(description);
-  const connectionAlreadyTried = text.includes(connectionAttemptedLine);
-  if (!text.includes(marker) || !text.includes(attemptedLine) || !Object.hasOwn(logs, scenario) ||
-      (scenario === 'already_tried' && !connectionAlreadyTried)) {
-    return { status: 'setup', label: 'Use a synthetic demo ticket', detail: 'Check the demo marker and attempted-step text from the README.', evidence: [] };
-  }
-
-  const ticket = connectionAlreadyTried
-    ? { ...syntheticTicket, text: syntheticTicket.text + ' ' + connectionAttemptedLine }
-    : syntheticTicket;
+function makePlan({ ticket, log, additionalEvidence = [], attemptedActions, catalog = articles }) {
   const evidence = [ticket, log];
-  const versionSources = scenario === 'conflict' ? [log, deployment] : [log];
+  const versionSources = [log, ...additionalEvidence];
   const reportedVersions = new Set(versionSources.map(s => s.version).filter(Boolean));
   const disagreement = reportedVersions.size > 1;
   if (reportedVersions.size !== 1 || !log.version) {
@@ -51,26 +11,23 @@ function makePlan({ description, scenario, catalog = articles, log = logs[scenar
       detail: disagreement
         ? 'The failed-run log and deployment record disagree. No version-specific advice was selected.'
         : 'The failed-run log does not include a version. No version-specific advice was selected.',
-      evidence: disagreement ? [...evidence, deployment] : evidence
+      evidence: disagreement ? [...evidence, ...additionalEvidence] : evidence
     };
   }
 
   const line = /^(\d+\.\d+)\.\d+$/.exec(log.version)?.[1];
-  // The empty result fixture simulates a successful KB lookup returning zero records.
-  const searchResults = scenario === 'empty_kb' ? [] : catalog;
-  const compatible = searchResults.filter(a => a.versionLine && a.versionLine === line);
+  const compatible = catalog.filter(a => a.versionLine && a.versionLine === line);
   if (!compatible.length) {
     return {
       status: 'manual', reason: 'no_article', label: 'No applicable help article found',
-      detail: searchResults.length
+      detail: catalog.length
         ? 'The connector version is verified, but none of the mock articles covers it. Route to manual support review.'
         : 'The connector version is verified, but the mock help search returned no articles. Route to manual support review.',
       evidence
     };
   }
 
-  const attempted = new Set(['restart']);
-  if (connectionAlreadyTried) attempted.add('check-connection');
+  const attempted = new Set(attemptedActions);
   const approved = compatible.filter(a => !attempted.has(a.actionId));
   if (approved.length !== 1) {
     return {
@@ -111,4 +68,4 @@ async function runWorkflow(input, generateNote) {
   }
 }
 
-module.exports = { descriptionText, readDemoContext, makePlan, isValidNote, runWorkflow };
+module.exports = { makePlan, runWorkflow };

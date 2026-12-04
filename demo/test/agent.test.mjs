@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { OpenAIProvider } from '@openai/agents';
 import { createAgentNote } from '../agent.mjs';
 import { cases, workflowInput } from '../cases.cjs';
-import workflow from '../../src/workflow.cjs';
+import workflow from '../workflow.cjs';
 
 test('actual SDK Runner makes a read-only tool call before accepting a structured explanation', async t => {
   const received = [];

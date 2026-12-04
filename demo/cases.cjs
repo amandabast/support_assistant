@@ -1,4 +1,4 @@
-const { marker, attemptedLine, connectionAttemptedLine, deployment, articles } = require('../src/fixtures.cjs');
+const { syntheticTicket, deployment, articles } = require('./evidence.cjs');
 
 const { readLog } = require('./fixtures/source-files.cjs');
 
@@ -16,6 +16,7 @@ const cases = [
   report: 'Our overnight sync failed and the sales dashboard hasn’t refreshed. We tried restarting the sync, but it still failed.',
   previousAttempts: ['Restarted the sync; the failure persisted.',
     ...(c.id === 'already_tried' ? ['Checked the connector’s connection status.'] : [])],
+  attemptedActions: c.id === 'already_tried' ? ['restart', 'check-connection'] : ['restart'],
   log: readLog(c.id),
   additionalEvidence: c.id === 'conflict' ? [deployment] : [],
   catalog: c.id === 'empty_kb' ? [] : articles
@@ -23,10 +24,10 @@ const cases = [
 
 function workflowInput(c) {
   return {
-    scenario: c.id,
+    ticket: { ...syntheticTicket, text: [c.report, ...c.previousAttempts].join(' ') },
     log: c.log,
-    description: [marker, c.report, attemptedLine,
-      ...(c.id === 'already_tried' ? [connectionAttemptedLine] : [])].join('\n'),
+    additionalEvidence: c.additionalEvidence,
+    attemptedActions: c.attemptedActions,
     catalog: c.catalog
   };
 }
