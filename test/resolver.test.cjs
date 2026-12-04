@@ -49,3 +49,20 @@ test('non-demo issue stops before any Jira or OpenAI call', async () => {
   assert.equal(out.status, 'setup');
   assert.equal(calls, 0);
 });
+
+test('configured no-article Jira ticket returns manual review and never calls the model', async () => {
+  let calls = 0;
+  const handler = createSuggest({
+    env: { ...env, DEMO_EDGE_ISSUES: '{"DEMO-3":"no_article"}' },
+    readIssue: async id => {
+      assert.equal(id, '10005');
+      return { ok: true, json: async () => ({ ...ticket, key: 'DEMO-3' }) };
+    },
+    fetch: async () => { calls++; }
+  });
+  const out = await handler({ context: { extension: { issue: { id: '10005', key: 'DEMO-3' } } } });
+  assert.equal(out.status, 'manual');
+  assert.equal(out.reason, 'no_article');
+  assert.equal(out.action, undefined);
+  assert.equal(calls, 0);
+});

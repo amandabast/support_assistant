@@ -7,7 +7,7 @@ function createSuggest({ env, readIssue, fetch, report = () => {} }) {
     const demo = readDemoContext(context?.extension, env);
     if (!demo) return {
       status: 'setup', label: 'Not a configured demo ticket',
-      detail: 'Set both demo issue keys in Forge, then open one of those issues. No ticket data was sent to OpenAI.'
+      detail: 'Set the demo issue keys in Forge. For optional cases, also check DEMO_EDGE_ISSUES. No ticket data was sent to OpenAI.'
     };
     let response, issue;
     try {

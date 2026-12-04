@@ -38,6 +38,27 @@ Prerequisites: Node.js 22, the [Forge CLI](https://developer.atlassian.com/platf
 
 4. Open each issue in the standard issue view. Expand **Troubleshooting assistant** and click **Suggest next step**. If Forge asks you to authorize Jira access, complete the prompt and refresh the issue.
 
+## Optional Jira edge-case suite
+
+Keep the two original demo variables set. Create any of the additional synthetic tickets below with the same marker and restart sentence shown above. Map their issue keys to the corresponding fixture in one Forge variable, then redeploy.
+
+```bash
+forge variables set -e development DEMO_EDGE_ISSUES '{"DEMO-3":"verified_patch","DEMO-4":"conflict","DEMO-5":"no_article","DEMO-6":"empty_kb","DEMO-7":"already_tried"}'
+forge deploy -e development
+```
+
+Replace the example issue keys with the actual Jira keys. The original verified and missing tickets retain their mappings.
+
+| Fixture | Test condition | Expected result |
+| --- | --- | --- |
+| `verified_patch` | Run log confirms connector 2.4.8. | Select the same 2.4.x article as 2.4.1. |
+| `conflict` | The run log says 2.4.1; a deployment record says 2.5.0. | Ask for the installed version. No recommendation or API call. |
+| `no_article` | Run log confirms 2.5.0; only the 2.4.x guide is versioned. | Show “No applicable help article found” and route to manual review. No API call or cross-version advice. |
+| `empty_kb` | Run log confirms 2.4.1; the mock help search returns zero documents. | Show the no-article result and explain the search was empty. No API call. |
+| `already_tried` | Run log confirms 2.4.1; the ticket records the connection check was tried. | Route to manual review without repeating the action. In the issue description, add the exact sentence: `Connection status check already attempted.` |
+
+The mock logs and help catalogue stay in the repository. Any corresponding Confluence pages are demonstration reference copies, not a live integration.
+
 ## What to show in the recording
 
 | Case | Expected result |
