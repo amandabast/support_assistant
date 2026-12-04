@@ -1,0 +1,9 @@
+# Synthetic integration support log; not a production incident.
+run_id=demo-run-112
+connector=sales-sync
+connector_version=2.4.1
+trigger=scheduled
+stage=row_processing
+level=ERROR
+message=Source connection established. Rows started loading, then a timeout interrupted processing.
+outcome=failed; dashboard refresh not completed

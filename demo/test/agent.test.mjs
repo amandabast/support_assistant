@@ -11,7 +11,7 @@ import related from '../related-tickets.cjs';
 
 test('actual SDK Runner makes a read-only tool call before accepting a structured explanation', async t => {
   const received = [];
-  const answer = { rationale: 'The log version matches the approved 2.4.x article; restarting was already tried.', evidence_ids: ['ticket', 'log', 'kb-24'], related_tickets: [{ id: 'HIST-201', why: 'Neither run could connect before processing.' }] };
+  const answer = { article_id: 'kb-24', rationale: 'The log version matches the approved 2.4.x article; restarting was already tried.', evidence_ids: ['ticket', 'log', 'kb-24'], related_tickets: [{ id: 'HIST-201', why: 'Neither run could connect before processing.' }] };
   const server = createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -20,7 +20,7 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
     const first = received.length === 1;
     const output = first ? [{
       type: 'function_call', id: 'fc_mock', call_id: 'call_mock',
-      name: 'get_approved_help_article', arguments: '{}', status: 'completed'
+      name: 'get_version_compatible_articles', arguments: '{}', status: 'completed'
     }] : [{
       type: 'message', id: 'msg_mock', role: 'assistant', status: 'completed',
       content: [{ type: 'output_text', text: JSON.stringify(answer), annotations: [] }]
@@ -39,7 +39,7 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
   const generate = createAgentNote({ model: 'gpt-4.1-mini-2025-04-14', modelProvider: provider });
   const input = workflowInput(cases[0]);
   const plan = workflow.makePlan(input);
-  const result = await generate(plan.evidence, related.findCandidates(input));
+  const result = await generate(plan.evidence, related.findCandidates(input), plan.articleCandidates);
 
   assert.equal(received.length, 2);
   assert.equal(received[0].path, '/v1/responses');
@@ -47,7 +47,7 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
   const instructions = readFileSync(new URL('../support-agent-instructions.md', import.meta.url), 'utf8').trim();
   assert.ok(instructions.length > 0);
   assert.equal(received[0].body.instructions, instructions);
-  assert.equal(received[0].body.tool_choice.name, 'get_approved_help_article');
+  assert.equal(received[0].body.tool_choice.name, 'get_version_compatible_articles');
   const request = JSON.stringify(received[0].body.input);
   assert.doesNotMatch(request, /kb-24|HIST-20[3-6]|HIST-21[3-6]/);
   assert.deepEqual([...new Set(request.match(/HIST-\d+/g))].sort(),
@@ -56,8 +56,12 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
   assert.match(JSON.stringify(received[0].body.input), /connector_version=2\.4\.1/);
   assert.match(JSON.stringify(callOutput), /kb-24/);
   assert.match(JSON.stringify(callOutput), /How to troubleshoot/);
+  assert.match(JSON.stringify(callOutput), /kb-24-timeout/);
+  assert.match(JSON.stringify(callOutput), /kb-24-refresh/);
+  assert.doesNotMatch(JSON.stringify(callOutput), /kb-restart/);
+  assert.equal(result.article_id, 'kb-24');
   assert.match(JSON.stringify(callOutput), /without changing the configuration/);
-  assert.equal(result.toolUsed, 'get_approved_help_article');
+  assert.equal(result.toolUsed, 'get_version_compatible_articles');
   assert.deepEqual(result.evidence_ids, answer.evidence_ids);
   assert.equal(result.rationale, answer.rationale);
   assert.deepEqual(result.related_tickets, answer.related_tickets);
@@ -66,6 +70,7 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
 test('historical explanation sees the completed resolution and does not call an article tool', async t => {
   let received;
   const answer = {
+    article_id: null,
     rationale: 'No approved article applies. The previous ticket also failed at the source connection stage.',
     evidence_ids: ['ticket', 'log', 'help-search'],
     related_tickets: [{ id: 'HIST-203', why: 'Both failed to connect before processing.' }]

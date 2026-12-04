@@ -22,7 +22,7 @@ test('serves the page, lists the fixtures and labels keyless replies rules only'
   assert.match(await page.text(), /Suggest next step/);
   assert.match(page.headers.get('content-security-policy'), /connect-src 'self'/);
   const { cases, apiConfigured } = await (await fetch(root + '/api/cases')).json();
-  assert.equal(cases.length, 8);
+  assert.equal(cases.length, 9);
   const verified = cases.find(c => c.id === 'verified');
   assert.match(verified.log.text, /connector_version=2\.4\.1/);
   assert.match(verified.log.filename, /verified\.log/);
@@ -31,7 +31,8 @@ test('serves the page, lists the fixtures and labels keyless replies rules only'
   assert.equal(apiConfigured, false);
   const out = await (await suggest(root, 'verified')).json();
   assert.equal(out.ticketKey, 'SUP-104');
-  assert.equal(out.status, 'recommend');
+  assert.equal(out.status, 'manual');
+  assert.equal(out.eligibleArticles.length, 3);
   assert.match(out.mode, /Rules only/);
   assert.equal(out.toolUsed, undefined);
   assert.deepEqual(out.relatedTickets.map(t => t.id).sort(), ['HIST-201', 'HIST-207']);
@@ -42,15 +43,16 @@ test('serves the page, lists the fixtures and labels keyless replies rules only'
 
 test('returns the generated explanation and real adapter tool marker with a valid result', async t => {
   const root = await start(t, { generateNote: async evidence => ({
-    rationale: 'Version 2.4.1 matches the help article.',
-    evidence_ids: evidence.map(source => source.id),
-    toolUsed: 'get_approved_help_article',
+    article_id: 'kb-24',
+    rationale: 'The source connection never opened, which matches this article.',
+    evidence_ids: [...evidence.map(source => source.id), 'kb-24'],
+    toolUsed: 'get_version_compatible_articles',
     related_tickets: [{ id: 'HIST-201', why: 'Both failed before connecting to the source.' }]
   }) });
   const out = await (await suggest(root, 'verified')).json();
-  assert.equal(out.toolUsed, 'get_approved_help_article');
+  assert.equal(out.toolUsed, 'get_version_compatible_articles');
   assert.equal(out.mode, 'Agents SDK · live explanation');
-  assert.match(out.modelRationale, /2\.4\.1/);
+  assert.match(out.modelRationale, /source connection never opened/);
   assert.match(out.nextStep, /check the connection status/);
   assert.deepEqual(out.evidence.map(e => e.id), ['ticket', 'log', 'kb-24']);
   assert.equal(out.relatedReviewed, true);
@@ -58,14 +60,13 @@ test('returns the generated explanation and real adapter tool marker with a vali
   assert.match(out.relatedTickets[0].why, /before connecting/);
 });
 
-test('no article, missing version, and repeated action skip the model and preserve their distinct results', async t => {
+test('no article or history, missing version, and conflicting version skip the model and preserve their distinct results', async t => {
   let calls = 0;
   const root = await start(t, { generateNote: async () => { calls++; } });
   for (const [id, status, label] of [
     ['no_article_no_history', 'manual', 'No applicable help article found'],
     ['missing', 'clarify', 'Version not verified'],
-    ['conflict', 'clarify', 'Version not verified'],
-    ['already_tried', 'manual', 'Review the case manually']
+    ['conflict', 'clarify', 'Version not verified']
   ]) {
     const out = await (await suggest(root, id)).json();
     assert.equal(out.status, status);

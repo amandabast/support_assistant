@@ -1,8 +1,8 @@
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 
-const logNames = new Set(['verified', 'no_article', 'missing', 'verified_patch', 'conflict', 'empty_kb', 'already_tried', 'no_article_no_history']);
-const articleNames = new Set(['kb-restart', 'kb-24']);
+const logNames = new Set(['verified', 'no_article', 'missing', 'verified_patch', 'conflict', 'empty_kb', 'already_tried', 'no_article_no_history', 'processing_timeout']);
+const articleNames = new Set(['kb-restart', 'kb-24', 'kb-24-timeout', 'kb-24-refresh']);
 
 function readLog(scenario) {
   if (!logNames.has(scenario)) throw new Error('Unknown mock log');

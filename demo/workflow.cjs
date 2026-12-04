@@ -31,23 +31,17 @@ function makePlan({ ticket, log, additionalEvidence = [], attemptedActions, cata
   }
 
   const attempted = new Set(attemptedActions);
-  const approved = compatible.filter(a => !attempted.has(a.actionId));
-  if (approved.length !== 1) {
-    return {
-      status: 'manual', reason: approved.length ? 'ambiguous' : 'steps_tried', label: 'Review the case manually',
-      nextStep: manualReview,
-      detail: approved.length
-        ? 'More than one compatible, untried action remains. The demo did not choose between them.'
-        : 'The applicable article’s action was already tried. Do not suggest it again.',
-      evidence: approved.length ? evidence : [...evidence, ...compatible.map(a => ({ ...a, text: 'This article’s step was already attempted.' }))]
-    };
-  }
-
-  const article = approved[0];
+  const articleCandidates = compatible.filter(a => !attempted.has(a.actionId));
   return {
-    status: 'recommend', label: 'Suggested next step', nextStep: article.action,
-    detail: 'The failed-run log matches the article’s version range. The ticket records that a restart was already tried.',
-    evidence: [...evidence, { ...article, text: article.action }]
+    status: 'manual',
+    reason: articleCandidates.length ? 'context_unverified' : 'steps_tried',
+    label: articleCandidates.length ? 'Article relevance not yet verified' : 'Review the case manually',
+    detail: articleCandidates.length
+      ? 'The listed articles match the version, but no article has been confirmed against this failure.'
+      : 'The compatible article steps were already tried. Do not suggest them again.',
+    nextStep: manualReview,
+    evidence,
+    articleCandidates
   };
 }
 
@@ -56,7 +50,7 @@ function hasExactCitations(ids, evidence) {
 }
 
 async function runWorkflow(input, generateNote) {
-  const plan = makePlan(input);
+  const { articleCandidates = [], ...plan } = makePlan(input);
   const candidates = plan.status === 'clarify' ? [] : findCandidates(input);
   const relatedTickets = candidates.slice(0, displayLimit);
   const noArticle = plan.reason === 'no_article';
@@ -65,22 +59,34 @@ async function runWorkflow(input, generateNote) {
     ...plan,
     relatedTickets: tickets,
     candidateTickets: candidates.map(({ id, title }) => ({ id, title })),
+    eligibleArticles: articleCandidates.map(({ id, label }) => ({ id, label })),
     ...(lead ? { historicalLead: lead, nextStep: 'Review the prior resolution before choosing a fix.' } : {})
   });
   const leadTicket = fallbackLead && candidates.find(t => t.id === fallbackLead.ticketId);
   const fallbackTickets = leadTicket ? [leadTicket, ...relatedTickets.filter(t => t !== leadTicket)].slice(0, displayLimit) : relatedTickets;
   const fallback = addHistory(fallbackTickets, fallbackLead);
 
-  if (plan.status !== 'recommend' && !fallbackLead) return { ...fallback, mode: 'Rules check' };
+  if (!articleCandidates.length && !fallbackLead) return { ...fallback, mode: 'Rules check' };
   if (!generateNote) return { ...fallback, mode: 'Rules only · API key not configured' };
 
   try {
-    const note = await generateNote(plan.evidence, candidates);
+    const note = await generateNote(plan.evidence, candidates, articleCandidates);
     const rationale = note?.rationale?.trim();
     const related = chooseRelated(candidates, note?.related_tickets);
-    if (rationale && rationale.length < 300 && hasExactCitations(note.evidence_ids, plan.evidence) && related) {
+    const article = articleCandidates.find(candidate => candidate.id === note?.article_id);
+    const evidence = article ? [...plan.evidence, { ...article, text: article.action }] : plan.evidence;
+    const validChoice = article || note?.article_id === null;
+
+    if (validChoice && rationale && rationale.length < 300 && hasExactCitations(note.evidence_ids, evidence) && related) {
       const lead = noArticle ? historicalLead(related, input) : null;
-      return { ...addHistory(related, lead), relatedReviewed: true, modelRationale: rationale,
+      const selection = article
+        ? { status: 'recommend', label: 'Suggested next step', reason: null, nextStep: article.action,
+            detail: 'The agent selected this article from the version-compatible set.',
+            evidence }
+        : articleCandidates.length
+          ? { label: 'No article selected for this failure', detail: 'The articles match the version, but the agent could not support a recommendation from the ticket evidence.' }
+          : {};
+      return { ...addHistory(related, lead), ...selection, relatedReviewed: true, modelRationale: rationale,
         toolUsed: note.toolUsed, mode: 'Agents SDK · live explanation' };
     }
   } catch {

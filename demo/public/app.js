@@ -103,8 +103,8 @@ function showResult(data) {
   if (data.modelRationale) {
     parts.push(node('h3', 'Agent explanation', 'result-subhead'), node('p', data.modelRationale, 'detail'));
   }
-  if (data.toolUsed === 'get_approved_help_article') {
-    parts.push(node('p', 'Used tool: Get approved help article', 'tool-note'));
+  if (data.toolUsed === 'get_version_compatible_articles') {
+    parts.push(node('p', 'Used tool: Read version-compatible articles', 'tool-note'));
   }
   const relatedLabel = data.relatedReviewed ? 'Agent-reviewed matches' : 'Matched by version and keywords';
   parts.push(node('h3', 'Related completed tickets', 'result-subhead'));
@@ -131,6 +131,13 @@ function showResult(data) {
       related.append(item);
     }
     parts.push(related);
+  }
+  if (data.eligibleArticles.length) {
+    const shortlist = node('details');
+    const items = node('ul', null, 'evidence');
+    items.append(...data.eligibleArticles.map(article => node('li', article.label)));
+    shortlist.append(node('summary', 'Version-compatible articles: ' + data.eligibleArticles.length), items);
+    parts.push(shortlist);
   }
   if (data.candidateTickets.length) {
     const shortlist = node('details');
