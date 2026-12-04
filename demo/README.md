@@ -38,11 +38,15 @@ Start with: “This is a simulated ticketing workspace. The technician gets one 
 2. **SUP-105: Show what’s missing and what to do instead.** The log verifies **2.5.0**, but the help search returned general restart guidance and a **2.4.x** article, not an approved article for **2.5.0**. The panel recommends manual support review, not the **2.4.x** step. Nothing is routed automatically, and the model is not called.
 3. **Optional SUP-106:** If the version itself is missing, the assistant asks for it instead of guessing. A compatible patch, conflicting versions, empty help search, and an already-tried step are also available.
 
+For the architecture beat, open [the Markdown instructions](support-agent-instructions.md) and point to **Decision boundary**: “I can edit how the agent explains the recommendation without changing what the app is allowed to recommend. Code checks compatibility; the agent explains the approved step from the evidence.”
+
 Close with: “The technician stays in the ticket and makes the decision. The assistant doesn’t change the ticket or send a reply.”
 
 ## Implementation
 
-`public/` holds the simulated ticket view. `server.cjs` handles the **Suggest next step** request. `cases.cjs` maps synthetic tickets to the shared policy in `../src/workflow.cjs`. If the policy finds one approved action, `agent.mjs` runs the existing [support instructions](../src/support-agent.cjs) through the OpenAI Agents SDK. The tool can only retrieve the article that code approved; it cannot write to a ticket or choose an incompatible article. The visible tool marker is derived from the run's actual tool call. The browser renders the approved action and the separately validated explanation.
+`public/` holds the simulated ticket view. `server.cjs` handles the **Suggest next step** request. `cases.cjs` maps synthetic tickets to the shared policy in `../src/workflow.cjs`. If the policy finds one approved action, `agent.mjs` runs the [Markdown instructions](support-agent-instructions.md) through the OpenAI Agents SDK. The tool can only retrieve the article that code approved; it cannot write to a ticket or choose an incompatible article. The visible tool marker is derived from the run's actual tool call. The browser renders the approved action and the separately validated explanation.
+
+To revise the demo prompt, edit `demo/support-agent-instructions.md` and restart the server. It is the full SDK prompt and is loaded server-side. Keep version matching and manual-review decisions in the shared policy code, not in the prompt. The optional Forge sidebar is unchanged.
 
 ```bash
 npm test

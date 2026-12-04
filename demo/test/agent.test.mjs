@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { OpenAIProvider } from '@openai/agents';
 import { createAgentNote } from '../agent.mjs';
 import { cases, workflowInput } from '../cases.cjs';
@@ -41,6 +42,9 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
   assert.equal(received.length, 2);
   assert.equal(received[0].path, '/v1/responses');
   assert.equal(received[0].body.store, false);
+  const instructions = readFileSync(new URL('../support-agent-instructions.md', import.meta.url), 'utf8').trim();
+  assert.ok(instructions.length > 0);
+  assert.equal(received[0].body.instructions, instructions);
   assert.equal(received[0].body.tool_choice.name, 'get_approved_help_article');
   assert.ok(!JSON.stringify(received[0].body.input).includes('kb-24'));
   const callOutput = received[1].body.input.find(i => i.type === 'function_call_output');

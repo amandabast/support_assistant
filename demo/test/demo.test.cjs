@@ -93,4 +93,5 @@ test('rejects cross-origin and unknown cases and does not publish the environmen
   assert.equal((await suggest(root, 'verified', { origin: 'https://other.example' })).status, 403);
   assert.equal((await suggest(root, 'not-a-fixture')).status, 404);
   assert.equal((await fetch(root + '/.env')).status, 404);
+  assert.equal((await fetch(root + '/support-agent-instructions.md')).status, 404);
 });

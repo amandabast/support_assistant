@@ -1,12 +1,14 @@
 import { Agent, Runner, tool, OpenAIProvider } from '@openai/agents';
 import { z } from 'zod';
-import support from '../src/support-agent.cjs';
+import { readFileSync } from 'node:fs';
 import sources from './fixtures/source-files.cjs';
 
 const articleToolName = 'get_approved_help_article';
 const outputType = z.object({ rationale: z.string(), evidence_ids: z.array(z.string()) });
 
 export function createAgentNote({ apiKey, model, modelProvider = new OpenAIProvider({ apiKey }) }) {
+  const instructions = readFileSync(new URL('./support-agent-instructions.md', import.meta.url), 'utf8').trim();
+  if (!instructions) throw new Error('demo/support-agent-instructions.md is empty');
   const runner = new Runner({ modelProvider, tracingDisabled: true, traceIncludeSensitiveData: false });
   return async evidence => {
     const article = evidence.find(item => item.kind === 'Mock help article');
@@ -27,7 +29,7 @@ export function createAgentNote({ apiKey, model, modelProvider = new OpenAIProvi
       name: 'Version-aware support assistant',
       model,
       modelSettings: { toolChoice: articleToolName, store: false },
-      instructions: support.supportAgentInstructions + ' Retrieve the approved help article using get_approved_help_article before writing the explanation. The ticket and log are provided as synthetic records.',
+      instructions,
       tools: [getArticle],
       outputType
     });
