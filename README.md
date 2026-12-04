@@ -23,14 +23,12 @@ Prerequisites: Node.js 22, the [Forge CLI](https://developer.atlassian.com/platf
    forge register jira-version-aware-support
    ```
 
-3. Before deployment, set the two real Jira keys. For the working OpenAI path, set the API key as an encrypted Forge variable. Don’t paste API keys into a ticket, source file, or chat. In Bash or Zsh, the prompt below keeps the value from being echoed or written literally to shell history.
+3. Before deployment, set the two real Jira keys. For the working OpenAI path, set the API key as an encrypted Forge variable. Don’t paste API keys into a ticket, source file, or chat. Forge prompts for the key without passing it as a command-line argument.
 
    ```bash
    forge variables set -e development DEMO_VERIFIED_ISSUE YOUR_FIRST_ISSUE_KEY
    forge variables set -e development DEMO_MISSING_ISSUE YOUR_SECOND_ISSUE_KEY
-   printf 'OpenAI API key: '; read -rs KEY; printf '\n'
-   forge variables set --encrypt -e development OPENAI_API_KEY "$KEY"
-   unset KEY
+   forge variables set --encrypt --environment development OPENAI_API_KEY
    forge lint
    forge deploy -e development
    forge install -e development --site YOUR_SITE.atlassian.net --product jira
