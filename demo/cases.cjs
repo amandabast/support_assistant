@@ -1,4 +1,4 @@
-const { readLog } = require('./fixtures/source-files.cjs');
+const { articles, readLog } = require('./fixtures/source-files.cjs');
 
 const deployment = {
   id: 'deployment',
@@ -7,12 +7,6 @@ const deployment = {
   text: 'The deployment record reports connector version 2.5.0.',
   version: '2.5.0'
 };
-const articles = [
-  { id: 'kb-restart', kind: 'Help article', label: 'Restart the sync', versionLine: null, actionId: 'restart' },
-  { id: 'kb-24', kind: 'Help article', label: 'Check the connection (2.4.x)', versionLine: '2.4', actionId: 'check-connection' },
-  { id: 'kb-24-timeout', kind: 'Help article', label: 'Check where row processing timed out (2.4.x)', versionLine: '2.4', actionId: 'inspect-processing-progress' },
-  { id: 'kb-24-refresh', kind: 'Help article', label: 'Check the dashboard refresh after a successful sync (2.4.x)', versionLine: '2.4', actionId: 'inspect-refresh-time' }
-];
 
 const cases = [
   { id: 'verified', key: 'SUP-104', label: 'Verified version' },

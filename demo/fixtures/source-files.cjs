@@ -2,7 +2,12 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 
 const logNames = new Set(['verified', 'no_article', 'missing', 'verified_patch', 'conflict', 'empty_kb', 'already_tried', 'no_article_no_history', 'processing_timeout']);
-const articleNames = new Set(['kb-restart', 'kb-24', 'kb-24-timeout', 'kb-24-refresh']);
+const articles = [
+  { id: 'kb-restart', label: 'Restart the sync', versionLine: null, actionId: 'restart' },
+  { id: 'kb-24', label: 'Check the connection (2.4.x)', versionLine: '2.4', actionId: 'check-connection' },
+  { id: 'kb-24-timeout', label: 'Check where row processing timed out (2.4.x)', versionLine: '2.4', actionId: 'inspect-processing-progress' },
+  { id: 'kb-24-refresh', label: 'Check the dashboard refresh after a successful sync (2.4.x)', versionLine: '2.4', actionId: 'inspect-refresh-time' }
+];
 
 function readLog(scenario) {
   if (!logNames.has(scenario)) throw new Error('Unknown log');
@@ -21,8 +26,8 @@ function readLog(scenario) {
 }
 
 function readArticle(id) {
-  if (!articleNames.has(id)) throw new Error('Unknown help article');
+  if (!articles.some(article => article.id === id)) throw new Error('Unknown help article');
   return readFileSync(join(__dirname, 'kb', id + '.md'), 'utf8').trim();
 }
 
-module.exports = { readLog, readArticle };
+module.exports = { articles, readLog, readArticle };

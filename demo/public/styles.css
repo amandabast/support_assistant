@@ -178,3 +178,10 @@ button:focus-visible,select:focus-visible,a:focus-visible { outline: 3px solid #
 }
 .source-file { font-size: .78rem; color: var(--muted); font-family: monospace; }
 .resolution-text { white-space: pre-wrap; }
+.help-page { max-width: 880px; }
+.help-page a { color: var(--accent-dark); text-underline-offset: 2px; }
+.help-body > * + * { margin-top: 12px; }
+.help-body h2 { margin-top: 24px; }
+.help-body ul,.help-body ol { padding-left: 24px; }
+.help-body li + li { margin-top: 8px; }
+.help-body code { background: var(--bg); padding: 1px 4px; border-radius: 3px; }

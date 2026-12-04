@@ -5,6 +5,7 @@ const { loadEnvFile } = require('node:process');
 const { parseEnv } = require('node:util');
 const { cases, workflowInput } = require('./cases.cjs');
 const { tickets } = require('./fixtures/completed-tickets.json');
+const { articles, readArticle } = require('./fixtures/source-files.cjs');
 const { runWorkflow } = require('./workflow.cjs');
 const defaultModel = 'gpt-4.1-mini-2025-04-14';
 
@@ -27,6 +28,22 @@ function escapeHtml(value) {
   return value.replace(/[&<>"']/g, character => htmlEntities[character]);
 }
 
+function supportPage(title, content, frameClass = 'frame') {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(title)}</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="appbar"><span class="brand">Support Desk</span></header>
+  <main class="${frameClass}">${content}</main>
+</body>
+</html>`;
+}
+
 function ticketPage(ticket) {
   const { id, title, status, version, completedOn, summary, resolution } = ticket;
   const resolutionSection = status === 'Completed' ? `
@@ -34,17 +51,7 @@ function ticketPage(ticket) {
       <h2>Resolution notes</h2>
       <p class="resolution-text">${escapeHtml(resolution || 'No resolution notes were recorded.')}</p>
     </section>` : '';
-  return `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeHtml(id + ' · ' + title)}</title>
-  <link rel="stylesheet" href="/styles.css">
-</head>
-<body>
-  <header class="appbar"><span class="brand">Support Desk</span></header>
-  <main class="frame">
+  return supportPage(id + ' · ' + title, `
     <article class="panel" aria-labelledby="ticket-title">
       <header class="ticket-header">
         <div class="row"><span class="ticket-id">${escapeHtml(id)}</span><span class="pill">${escapeHtml(status)}</span></div>
@@ -55,10 +62,39 @@ function ticketPage(ticket) {
         <h2>Summary</h2>
         <p>${escapeHtml(summary)}</p>
       </section>${resolutionSection}
-    </article>
-  </main>
-</body>
-</html>`;
+    </article>`);
+}
+
+function guideText(text) {
+  return escapeHtml(text).replace(/`([^`\n]+)`/g, '<code>$1</code>');
+}
+
+function guideBody(markdown) {
+  // These fixtures use headings, paragraphs, lists, and inline code.
+  return markdown.replace(/^# [^\r\n]+\r?\n+/, '').split(/\r?\n\s*\r?\n/).map(block => {
+    if (block.startsWith('## ')) return `<h2>${guideText(block.slice(3))}</h2>`;
+    const lines = block.split(/\r?\n/);
+    const marker = /^(?:\d+\.|-) /;
+    if (lines.every(line => marker.test(line))) {
+      const tag = lines[0].startsWith('- ') ? 'ul' : 'ol';
+      const items = lines.map(line => `<li>${guideText(line.replace(marker, ''))}</li>`).join('');
+      return `<${tag}>${items}</${tag}>`;
+    }
+    return `<p>${guideText(block)}</p>`;
+  }).join('\n');
+}
+
+function helpPage(article) {
+  const title = article?.label ?? 'Help library';
+  const navigation = article ? '<a href="/help">Help library</a>' : '<a href="/">Support desk</a>';
+  const body = article ? guideBody(readArticle(article.id)) : `<ul>${articles.map(({ id, label }) =>
+    `<li><a href="/help/${id}">${escapeHtml(label)}</a></li>`).join('')}</ul>`;
+  return supportPage(title, `
+    <nav class="breadcrumb" aria-label="Help navigation">${navigation}</nav>
+    <article class="panel" aria-labelledby="help-title">
+      <header class="ticket-header"><h1 id="help-title">${escapeHtml(title)}</h1></header>
+      <div class="block help-body">${body}</div>
+    </article>`, 'frame help-page');
 }
 
 function send(res, status, type, body) {
@@ -105,6 +141,16 @@ function createDemoServer({ generateNote = null } = {}) {
     }
     if (req.method === 'GET' && req.url === '/api/cases') {
       return json(res, 200, caseList);
+    }
+    const helpRoute = req.method === 'GET' && /^\/help(?:\/([a-z0-9-]+))?\/?$/.exec(req.url);
+    if (helpRoute) {
+      const article = articles.find(({ id }) => id === helpRoute[1]);
+      if (helpRoute[1] && !article) return send(res, 404, 'text/plain', 'Help article not found.');
+      try {
+        return send(res, 200, 'text/html', helpPage(article));
+      } catch {
+        return send(res, 500, 'text/plain', 'Help article unavailable.');
+      }
     }
     const ticketRoute = req.method === 'GET' && /^\/tickets\/(HIST-\d+)$/.exec(req.url);
     if (ticketRoute) {

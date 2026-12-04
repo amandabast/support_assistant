@@ -29,13 +29,12 @@ async function runWorkflow(input, generateNote) {
       text: ticket.resolution || ticket.summary, href: '/tickets/' + encodeURIComponent(ticket.id), newTab: true
     });
   }
-  const articleIds = new Set(plan.articleCandidates.map(article => article.id));
   const references = new Set(blocks.map(block => block?.source_id).filter(id => id != null));
-  const citedArticles = [...references].filter(id => articleIds.has(id));
+  const citedArticles = plan.articleCandidates.filter(article => references.has(article.id));
   if (citedArticles.length > 1 || candidates.filter(ticket => references.has(ticket.id)).length > 2) {
     throw invalidResponse();
   }
-  for (const id of citedArticles) sources.set(id, { text: readArticle(id) });
+  for (const { id } of citedArticles) sources.set(id, { text: readArticle(id) });
 
   const output = blocks.map(block => resolveBlock(block, sources));
   if (!output.some(block => ['paragraph', 'ordered_list', 'bullet_list'].includes(block.type)) || !references.size) {

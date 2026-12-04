@@ -81,6 +81,22 @@ test('serves ticket details and recorded resolution notes by ticket ID', async t
   assert.equal((await fetch(root + '/tickets/HIST-999')).status, 404);
 });
 
+test('serves the help library and only exposes known articles as readable pages', async t => {
+  const root = await start(t);
+  const index = await fetch(root + '/help');
+  assert.equal(index.status, 200);
+  const library = await index.text();
+  for (const id of ['kb-24', 'kb-24-timeout', 'kb-24-refresh', 'kb-restart']) {
+    assert.ok(library.includes(`href="/help/${id}"`));
+    const page = await fetch(root + '/help/' + id);
+    assert.equal(page.status, 200);
+    assert.match(page.headers.get('content-type'), /text\/html/);
+    assert.match(await page.text(), /<h2>How to troubleshoot<\/h2>\s*<ol><li>/);
+  }
+  assert.equal((await fetch(root + '/help/unknown')).status, 404);
+  assert.equal((await fetch(root + '/help/support-agent-instructions.md')).status, 404);
+});
+
 test('rejects cross-origin and unknown cases and does not publish the environment', async t => {
   const root = await start(t);
   assert.equal((await suggest(root, 'verified', { origin: 'https://other.example' })).status, 403);

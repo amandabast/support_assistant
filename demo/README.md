@@ -25,7 +25,7 @@ The .env file is ignored by Git and not served by the app. Restart after editing
 ## Synthetic data sources
 
 - [Failed-run logs](fixtures/logs/) are separate text files. The demo reads the version from the actual log field, and the ticket shows the full log.
-- [Troubleshooting articles](fixtures/kb/) are local demo equivalents of the sandbox knowledge base. The SDK tool reads the articles passed through version and attempted-step filters. The agent can include its chosen article as an expandable reference.
+- [Troubleshooting articles](fixtures/kb/) are local demo equivalents of the sandbox knowledge base. Open the [help library](http://127.0.0.1:3000/help) for the manual workflow. The SDK tool reads the articles passed through version and attempted-step filters. The agent can include its chosen article as an expandable reference.
 - The search results deliberately have no article tagged for 2.5.x. General restart guidance is not a match. All source reads are local.
 - [Completed support tickets](fixtures/completed-tickets.json) include 15 completed issues and one open comparison record, with a fixed demo date of December 4, 2026. Code limits candidates to the last 30 days, an exact connector version, and at least two shared failure keywords. The agent compares up to eight candidates and selects up to two meaningful matches. If a prior resolution is the best source, the agent writes a read-only historical check and cites the ticket.
 
