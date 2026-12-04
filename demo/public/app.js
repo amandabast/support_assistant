@@ -63,6 +63,18 @@ function showResult(data) {
     parts.push(node('h3', 'Why this applies', 'result-subhead'), node('p', data.detail, 'detail'));
   }
 
+  if (data.historicalLead) {
+    const { ticketId, check } = data.historicalLead;
+    const lead = node('section', null, 'next-step');
+    const citation = node('a', ticketId);
+    citation.href = '#related-' + ticketId;
+    citation.addEventListener('click', () => { byId('related-' + ticketId).open = true; });
+    const note = node('p', 'From completed ticket ');
+    note.append(citation, ' · Not an approved fix. Confirm it fits before trying.');
+    lead.append(node('h3', 'Historical lead for technician review'), node('p', check, 'action'), note);
+    parts.push(lead);
+  }
+
   if (data.evidence.length) {
     const list = node('ul', null, 'evidence');
     for (const source of data.evidence) {
@@ -102,17 +114,19 @@ function showResult(data) {
       'No completed ticket matched the version and failure keywords in the last 30 days.';
     parts.push(node('p', empty, 'detail'));
   } else {
-    parts.push(node('p', relatedLabel + ' · Context only, not approved guidance', 'detail'));
+    parts.push(node('p', relatedLabel + ' · Not approved guidance', 'detail'));
     const related = node('ul', null, 'evidence');
     for (const ticket of data.relatedTickets) {
       const item = node('li');
       const card = node('details');
+      card.id = 'related-' + ticket.id;
       card.append(
         node('summary', ticket.id + ' · ' + ticket.title),
         node('p', 'Version ' + ticket.version + ' · Completed ' + ticket.completedOn, 'source-file'),
         node('p', ticket.why || 'Shared keywords: ' + ticket.matchedKeywords.join(', ')),
         node('p', ticket.summary, 'detail')
       );
+      if (ticket.resolution) card.append(node('p', 'Recorded resolution: ' + ticket.resolution));
       item.append(card);
       related.append(item);
     }

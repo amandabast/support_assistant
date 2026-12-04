@@ -30,4 +30,14 @@ function chooseRelated(candidates, choices) {
   return selected.every(Boolean) ? selected : null;
 }
 
-module.exports = { findCandidates, chooseRelated, displayLimit };
+// Only demo-authored read-only checks are eligible; never generate an action from free text.
+function historicalLead(related, input) {
+  if (!input.log.stage) return null;
+  const eligible = related.filter(t => t.failureStage === input.log.stage && t.reviewCheck &&
+    !input.attemptedActions.includes(t.reviewCheck.actionId));
+  if (eligible.length !== 1) return null;
+  const { id, resolution, reviewCheck } = eligible[0];
+  return { ticketId: id, resolution, check: reviewCheck.text };
+}
+
+module.exports = { findCandidates, chooseRelated, historicalLead, displayLimit };

@@ -62,3 +62,37 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
   assert.equal(result.rationale, answer.rationale);
   assert.deepEqual(result.related_tickets, answer.related_tickets);
 });
+
+test('historical explanation sees the completed resolution and does not call an article tool', async t => {
+  let received;
+  const answer = {
+    rationale: 'No approved article applies. The previous ticket also failed at the source connection stage.',
+    evidence_ids: ['ticket', 'log', 'help-search'],
+    related_tickets: [{ id: 'HIST-203', why: 'Both failed to connect before processing.' }]
+  };
+  const endpoint = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    received = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      id: 'resp_history', object: 'response', status: 'completed', model: 'gpt-4.1-mini-2025-04-14',
+      output: [{ type: 'message', id: 'msg_history', role: 'assistant', status: 'completed',
+        content: [{ type: 'output_text', text: JSON.stringify(answer), annotations: [] }] }],
+      usage: { input_tokens: 20, output_tokens: 20, total_tokens: 40 }
+    }));
+  });
+  endpoint.listen(0, '127.0.0.1');
+  await once(endpoint, 'listening');
+  t.after(() => endpoint.close());
+  const provider = new OpenAIProvider({ apiKey: 'local-test-only', baseURL: 'http://127.0.0.1:' + endpoint.address().port + '/v1' });
+  const input = workflowInput(cases.find(c => c.id === 'no_article'));
+  const result = await workflow.runWorkflow(input, createAgentNote({
+    model: 'gpt-4.1-mini-2025-04-14', modelProvider: provider
+  }));
+  assert.equal(received.tools?.length ?? 0, 0);
+  assert.match(JSON.stringify(received.input), /source outage/);
+  assert.equal(result.relatedReviewed, true);
+  assert.equal(result.historicalLead.ticketId, 'HIST-203');
+  assert.equal(result.toolUsed, undefined);
+});

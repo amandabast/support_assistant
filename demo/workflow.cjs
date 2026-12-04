@@ -1,4 +1,4 @@
-const { findCandidates, chooseRelated, displayLimit } = require('./related-tickets.cjs');
+const { findCandidates, chooseRelated, historicalLead, displayLimit } = require('./related-tickets.cjs');
 const manualReview = 'Route this ticket to manual support review.';
 
 function makePlan({ ticket, log, additionalEvidence = [], attemptedActions, catalog }) {
@@ -58,21 +58,34 @@ function hasExactCitations(ids, evidence) {
 async function runWorkflow(input, generateNote) {
   const plan = makePlan(input);
   const candidates = plan.status === 'clarify' ? [] : findCandidates(input);
-  plan.relatedTickets = candidates.slice(0, displayLimit);
-  if (plan.status !== 'recommend') return { ...plan, mode: 'Rules check' };
-  if (!generateNote) return { ...plan, mode: 'Rules only · API key not configured' };
+  const relatedTickets = candidates.slice(0, displayLimit);
+  const noArticle = plan.reason === 'no_article';
+  const fallbackLead = noArticle ? historicalLead(candidates, input) : null;
+  const addHistory = (tickets, lead) => ({
+    ...plan,
+    relatedTickets: tickets,
+    ...(lead ? { historicalLead: lead, nextStep: 'Review the prior resolution before choosing a fix.' } : {})
+  });
+  const leadTicket = fallbackLead && candidates.find(t => t.id === fallbackLead.ticketId);
+  const fallbackTickets = leadTicket ? [leadTicket, ...relatedTickets.filter(t => t !== leadTicket)].slice(0, displayLimit) : relatedTickets;
+  const fallback = addHistory(fallbackTickets, fallbackLead);
+
+  if (plan.status !== 'recommend' && !fallbackLead) return { ...fallback, mode: 'Rules check' };
+  if (!generateNote) return { ...fallback, mode: 'Rules only · API key not configured' };
+
   try {
     const note = await generateNote(plan.evidence, candidates);
     const rationale = note?.rationale?.trim();
     const related = chooseRelated(candidates, note?.related_tickets);
     if (rationale && rationale.length < 300 && hasExactCitations(note.evidence_ids, plan.evidence) && related) {
-      return { ...plan, relatedTickets: related, relatedReviewed: true, modelRationale: rationale,
+      const lead = noArticle ? historicalLead(related, input) : null;
+      return { ...addHistory(related, lead), relatedReviewed: true, modelRationale: rationale,
         toolUsed: note.toolUsed, mode: 'Agents SDK · live explanation' };
     }
   } catch {
-    // An API failure never hides the verified recommendation.
+    // An API failure never hides verified evidence.
   }
-  return { ...plan, mode: 'Rules only · AI note unavailable' };
+  return { ...fallback, mode: 'Rules only · AI note unavailable' };
 }
 
 module.exports = { makePlan, runWorkflow };

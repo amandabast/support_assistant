@@ -1,7 +1,7 @@
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 
-const logNames = new Set(['verified', 'no_article', 'missing', 'verified_patch', 'conflict', 'empty_kb', 'already_tried']);
+const logNames = new Set(['verified', 'no_article', 'missing', 'verified_patch', 'conflict', 'empty_kb', 'already_tried', 'no_article_no_history']);
 const articleNames = new Set(['kb-restart', 'kb-24']);
 
 function readLog(scenario) {
@@ -11,10 +11,11 @@ function readLog(scenario) {
   const fields = [...text.matchAll(/^connector_version=(.*)$/gm)];
   const value = fields[0]?.[1].trim();
   const version = fields.length === 1 && /^\d+\.\d+\.\d+$/.test(value) ? value : null;
+  const stage = /^stage=(.*)$/m.exec(text)?.[1];
   const message = /^message=(.*)$/m.exec(text)?.[1];
   const versionNote = version ? `Connector version ${version}.` : 'Connector version not recorded.';
   return {
-    id: 'log', kind: 'Mock error log', label: 'Failed overnight run', filename, text, version,
+    id: 'log', kind: 'Mock error log', label: 'Failed overnight run', filename, text, version, stage,
     excerpt: [message, versionNote].filter(Boolean).join(' ')
   };
 }

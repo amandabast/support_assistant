@@ -19,7 +19,8 @@ const cases = [
   { id: 'verified_patch', key: 'SUP-107', label: 'Compatible patch release' },
   { id: 'conflict', key: 'SUP-108', label: 'Conflicting version evidence' },
   { id: 'empty_kb', key: 'SUP-109', label: 'Empty help search' },
-  { id: 'already_tried', key: 'SUP-110', label: 'Approved step already tried' }
+  { id: 'already_tried', key: 'SUP-110', label: 'Approved step already tried' },
+  { id: 'no_article_no_history', key: 'SUP-111', label: 'No article or prior resolution' }
 ].map(c => ({
   ...c,
   title: 'Overnight sync failed; sales dashboard is out of date',

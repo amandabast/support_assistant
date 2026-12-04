@@ -22,7 +22,7 @@ test('serves the page, lists the fixtures and labels keyless replies rules only'
   assert.match(await page.text(), /Suggest next step/);
   assert.match(page.headers.get('content-security-policy'), /connect-src 'self'/);
   const { cases, apiConfigured } = await (await fetch(root + '/api/cases')).json();
-  assert.equal(cases.length, 7);
+  assert.equal(cases.length, 8);
   const verified = cases.find(c => c.id === 'verified');
   assert.match(verified.log.text, /connector_version=2\.4\.1/);
   assert.match(verified.log.filename, /verified\.log/);
@@ -60,8 +60,7 @@ test('no article, missing version, and repeated action skip the model and preser
   let calls = 0;
   const root = await start(t, { generateNote: async () => { calls++; } });
   for (const [id, status, label] of [
-    ['no_article', 'manual', 'No applicable help article found'],
-    ['empty_kb', 'manual', 'No applicable help article found'],
+    ['no_article_no_history', 'manual', 'No applicable help article found'],
     ['missing', 'clarify', 'Version not verified'],
     ['conflict', 'clarify', 'Version not verified'],
     ['already_tried', 'manual', 'Review the case manually']
@@ -78,15 +77,11 @@ test('no article, missing version, and repeated action skip the model and preser
     }
     assert.equal(typeof out.detail, 'string');
     const search = out.evidence.find(e => e.id === 'help-search');
-    if (id === 'no_article') {
-      assert.match(out.detail, /No approved help article covers connector version 2\.5\.0/);
-      assert.match(search.text, /2\.4\.x.*None covers 2\.5\.0/);
-      assert.deepEqual(out.relatedTickets.map(t => t.id), ['HIST-203']);
-      assert.ok(!out.relatedReviewed);
-      assert.ok(!out.evidence.some(e => e.kind === 'Mock help article'));
-    } else if (id === 'empty_kb') {
-      assert.match(out.detail, /returned no articles/);
-      assert.equal(search.text, 'No articles were returned.');
+    if (id === 'no_article_no_history') {
+      assert.match(out.detail, /No approved help article covers connector version 2\.6\.0/);
+      assert.match(search.text, /None covers 2\.6\.0/);
+      assert.deepEqual(out.relatedTickets, []);
+      assert.equal(out.historicalLead, undefined);
     } else {
       assert.equal(search, undefined);
     }
@@ -100,4 +95,23 @@ test('rejects cross-origin and unknown cases and does not publish the environmen
   assert.equal((await suggest(root, 'not-a-fixture')).status, 404);
   assert.equal((await fetch(root + '/.env')).status, 404);
   assert.equal((await fetch(root + '/support-agent-instructions.md')).status, 404);
+});
+
+
+test('no-article cases can show a labeled historical check and its source without a key', async t => {
+  const root = await start(t);
+  for (const [id, ticketId, check] of [
+    ['no_article', 'HIST-203', /reported an outage/],
+    ['empty_kb', 'HIST-201', /event log/]
+  ]) {
+    const out = await (await suggest(root, id)).json();
+    assert.equal(out.status, 'manual');
+    assert.match(out.mode, /Rules only/);
+    assert.equal(out.historicalLead.ticketId, ticketId);
+    assert.match(out.historicalLead.check, check);
+    assert.equal(out.nextStep, 'Review the prior resolution before choosing a fix.');
+    assert.ok(!out.evidence.some(e => e.kind === 'Mock help article'));
+    assert.ok(!out.relatedReviewed);
+    assert.equal(out.relatedTickets[0].id, ticketId);
+  }
 });

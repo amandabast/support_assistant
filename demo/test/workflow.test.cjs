@@ -22,10 +22,11 @@ test('missing version produces a question and skips OpenAI', async () => {
   assert.ok(!out.evidence.some(x => x.kind === 'Mock help article'));
 });
 
-test('incompatible or ambiguous articles trigger manual review', async () => {
+test('incompatible articles without a historical lead and ambiguous guidance require manual review', async () => {
   let called = false;
-  for (const catalog of [[articles[0]], [...articles, { ...articles[1], id: 'other-match' }]]) {
-    const result = await runWorkflow({ ...input, catalog }, async () => { called = true; return apiNote; });
+  for (const caseInput of [inputFor('no_article_no_history'),
+    { ...input, catalog: [...articles, { ...articles[1], id: 'other-match' }] }]) {
+    const result = await runWorkflow(caseInput, async () => { called = true; return apiNote; });
     assert.equal(result.status, 'manual');
   }
   assert.equal(called, false);
@@ -75,17 +76,39 @@ test('conflicting version sources trigger clarification and not a model call', a
   assert.equal(result.evidence.at(-1).id, 'deployment');
 });
 
-test('verified version with no matching article, and empty help results, both stop without a model call', async () => {
-  for (const scenario of ['no_article', 'empty_kb']) {
-    let calls = 0;
-    const result = await runWorkflow(inputFor(scenario), async () => { calls++; });
-    assert.equal(calls, 0);
-    assert.equal(result.status, 'manual');
-    assert.equal(result.reason, 'no_article');
-    assert.equal(result.label, 'No applicable help article found');
-    assert.match(result.detail, scenario === 'no_article' ? /No approved help article covers/ : /returned no articles/);
-    assert.equal(result.nextStep, 'Route this ticket to manual support review.');
-    assert.ok(result.evidence.every(e => e.kind !== 'Mock help article'));
+test('no article and no prior resolution stop without a model call', async () => {
+  let calls = 0;
+  const result = await runWorkflow(inputFor('no_article_no_history'), async () => { calls++; });
+  assert.equal(calls, 0);
+  assert.equal(result.status, 'manual');
+  assert.equal(result.reason, 'no_article');
+  assert.equal(result.nextStep, 'Route this ticket to manual support review.');
+  assert.equal(result.historicalLead, undefined);
+});
+
+test('a checked historical lead can be surfaced, but the model can abstain', async () => {
+  const input = inputFor('no_article');
+  const note = {
+    rationale: 'There is no applicable article. The previous ticket failed at the same connection stage.',
+    evidence_ids: ['ticket', 'log', 'help-search']
+  };
+  const result = await runWorkflow(input, async () => ({
+    ...note, related_tickets: [{ id: 'HIST-203', why: 'Both runs failed before a source connection.' }]
+  }));
+  assert.equal(result.relatedReviewed, true);
+  assert.equal(result.historicalLead.ticketId, 'HIST-203');
+  assert.match(result.historicalLead.check, /reported an outage/);
+  assert.equal(result.toolUsed, undefined);
+  const abstained = await runWorkflow(input, async () => ({ ...note, related_tickets: [] }));
+  assert.equal(abstained.relatedReviewed, true);
+  assert.equal(abstained.historicalLead, undefined);
+  assert.match(abstained.nextStep, /manual support review/);
+  for (const changed of [
+    { ...input, log: { ...input.log, stage: 'processing' } },
+    { ...input, attemptedActions: [...input.attemptedActions, 'check-source-status'] }
+  ]) {
+    const out = await runWorkflow(changed);
+    assert.equal(out.historicalLead, undefined);
   }
 });
 
