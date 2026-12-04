@@ -2,6 +2,12 @@
 
 A read-only Forge sidebar for **standard Jira Cloud**. Jira Service Management is not required. On a regular Jira issue, open **Troubleshooting assistant** in the right-hand issue context and click **Suggest next step**. The sidebar renders the next action, why it applies and its evidence. It does not create or update issues, add comments, or send replies.
 
+## Jira @mentions and assignments (Remote Agent)
+
+The sidebar remains the fallback. To invoke the same support workflow by @mention or assignment, enable the optional **Troubleshooting Assistant** Remote Agent. Jira passes the ticket event to a small authenticated A2A service; the service reuses the sidebar's version checks, fixtures and OpenAI output validation and returns the recommendation in Jira's agent UI. It does not post its own comments or change tickets. This is an OpenAI-powered remote service, not a ChatGPT Workspace Agent or an automatic agent installed by cloning.
+
+[Remote Agent setup and verification](remote/README.md) · [Atlassian connector reference](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-agent-connector/)
+
 ## Run it on your Jira Cloud sandbox
 
 Prerequisites: Node.js 22, the [Forge CLI](https://developer.atlassian.com/platform/forge/getting-started/), and permission to install apps on `YOUR_SITE.atlassian.net`. Use your own Atlassian account. Nothing is registered or deployed by cloning.

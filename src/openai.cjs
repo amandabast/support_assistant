@@ -2,14 +2,14 @@ const defaultModel = 'gpt-4.1-mini-2025-04-14';
 const endpoint = 'https://api.openai.com/v1/responses';
 
 function makeOpenAINote({ fetch, key, model = defaultModel }) {
-  return async evidence => {
+  return async (evidence, signal) => {
     const ids = evidence.map(s => s.id);
     // Only normalized, repository-authored fixture fields leave Forge.
     const sources = evidence.map(({ id, kind, text }) => ({ id, kind, text }));
     const response = await fetch(endpoint, {
       method: 'POST',
       redirect: 'error',
-      signal: AbortSignal.timeout(12000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000),
       headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
