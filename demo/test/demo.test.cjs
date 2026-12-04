@@ -42,6 +42,9 @@ test('returns the generated explanation and real adapter tool marker with a vali
   assert.equal(out.mode, 'Agents SDK · live explanation');
   assert.match(out.modelRationale, /2\.4\.1/);
   assert.match(out.action, /check the connection status/);
+  assert.equal(out.nextStep, out.action);
+  assert.equal(out.gap, null);
+  assert.deepEqual(out.evidence.map(e => e.id), ['ticket', 'log', 'kb-24']);
 });
 
 test('no article, missing version, and repeated action skip the model and preserve their distinct results', async t => {
@@ -58,7 +61,24 @@ test('no article, missing version, and repeated action skip the model and preser
     assert.equal(out.status, status);
     assert.equal(out.label, label);
     assert.equal(out.toolUsed, undefined);
-    if (status === 'manual') assert.equal(out.action, undefined);
+    if (status === 'manual') {
+      assert.equal(out.action, undefined);
+      assert.equal(out.nextStep, 'Route this ticket to manual support review.');
+    } else {
+      assert.equal(out.nextStep, 'Can you confirm the installed connector version?');
+    }
+    assert.equal(typeof out.gap, 'string');
+    const search = out.evidence.find(e => e.id === 'help-search');
+    if (id === 'no_article') {
+      assert.match(out.gap, /No approved help article covers connector version 2\.5\.0/);
+      assert.match(search.text, /2\.4\.x.*None covers 2\.5\.0/);
+      assert.ok(!out.evidence.some(e => e.kind === 'Mock help article'));
+    } else if (id === 'empty_kb') {
+      assert.match(out.gap, /returned no articles/);
+      assert.equal(search.text, 'No articles were returned.');
+    } else {
+      assert.equal(search, undefined);
+    }
   }
   assert.equal(calls, 0);
 });

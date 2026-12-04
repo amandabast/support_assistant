@@ -5,3 +5,10 @@
 @media(max-width:760px){.appbar{padding:11px 15px}.frame{padding:15px}.layout{grid-template-columns:1fr;gap:14px}.ticket-header,.block,.assistant-header,.result,.assistant footer{padding:15px 17px}.environment{display:none}}
 
 .tool-note{margin:12px 0 0;padding:6px 9px;background:#edf8f2;border-radius:4px;color:var(--accent-dark);font-size:.8rem;font-weight:680}
+
+.next-step,.gap{margin-top:10px;padding:10px 12px;border-radius:7px;border:1px solid var(--edge)}
+.next-step{background:#edf8f2;border-color:#d6e9df}
+.gap{background:var(--warn-bg);border-color:#f0ddc3}
+.next-step h3,.gap h3{margin:0 0 4px;color:var(--ink)}
+.next-step .action{margin:0}
+.gap p{color:var(--warn)}

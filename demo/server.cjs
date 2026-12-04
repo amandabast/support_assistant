@@ -38,6 +38,28 @@ async function readJson(req) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
+// Keep the UI guidance deterministic and local to this demo. A manual
+// review is a technician handoff, not an automatically executed action.
+function presentPlan(plan, c) {
+  const evidence = plan.evidence?.map(e => e.kind === 'Jira ticket' ? { ...e, kind: 'Mock ticket' } : e);
+  const nextStep = plan.action || (plan.status === 'manual' ? 'Route this ticket to manual support review.' : null);
+  let gap = plan.status === 'recommend' ? null : plan.detail;
+  if (plan.reason === 'no_article') {
+    const version = c.log.version;
+    gap = c.catalog.length
+      ? `No approved help article covers connector version ${version}.`
+      : `The help search returned no articles for connector version ${version}.`;
+    const results = c.catalog.map(article => article.label + (article.versionLine ? '' : ' (general guidance)'));
+    evidence.push({
+      id: 'help-search',
+      kind: 'Mock help search',
+      label: 'Search results checked',
+      text: results.length ? `Returned: ${results.join('; ')}. None covers ${version}.` : 'No articles were returned.'
+    });
+  }
+  return { nextStep, gap, evidence };
+}
+
 function createDemoServer({ generateNote = null } = {}) {
   return createServer(async (req, res) => {
     const host = req.headers.host;
@@ -86,7 +108,7 @@ function createDemoServer({ generateNote = null } = {}) {
       }));
       return json(res, 200, {
         ...plan, ticketKey: c.key,
-        evidence: plan.evidence?.map(e => e.kind === 'Jira ticket' ? { ...e, kind: 'Mock ticket' } : e),
+        ...presentPlan(plan, c),
         ...(plan.modelRationale && toolUsed ? { toolUsed } : {}),
         mode: plan.mode === 'OpenAI rationale + verified rule' ? 'Agents SDK · live explanation' : plan.mode
       });

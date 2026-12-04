@@ -39,7 +39,7 @@ function showTicket() {
     return li;
   });
   byId('help-articles').replaceChildren(...(articles.length ? articles : [node('li', 'No articles returned.')]));
-  message('The recommendation and its sources will appear here.');
+  message('See one next step, its evidence, and what could not be verified.');
 }
 
 function showResult(data) {
@@ -48,14 +48,17 @@ function showResult(data) {
     node('span', data.mode, 'result-label' + (stop ? ' stop' : '')),
     node('h2', data.label)
   ];
-  if (data.action) parts.push(node('p', data.action, 'action'));
-  if (data.modelRationale) {
-    parts.push(node('h3', 'Why this applies', 'result-subhead'));
-    parts.push(node('p', data.modelRationale, 'detail'));
-  } else parts.push(node('p', data.detail, 'detail'));
-
-  if (data.toolUsed === 'get_approved_help_article') {
-    parts.push(node('p', 'Used tool: Get approved help article', 'tool-note'));
+  if (data.nextStep) {
+    const next = node('section', null, 'next-step');
+    next.append(node('h3', 'Next step'), node('p', data.nextStep, 'action'));
+    parts.push(next);
+  }
+  if (data.gap) {
+    const gap = node('section', null, 'gap');
+    gap.append(node('h3', 'What’s missing or unresolved'), node('p', data.gap));
+    parts.push(gap);
+  } else if (data.detail) {
+    parts.push(node('h3', 'Why this applies', 'result-subhead'), node('p', data.detail, 'detail'));
   }
 
   if (data.evidence?.length) {
@@ -66,6 +69,12 @@ function showResult(data) {
       list.append(li);
     }
     parts.push(node('h3', 'Evidence', 'result-subhead'), list);
+  }
+  if (data.modelRationale) {
+    parts.push(node('h3', 'Agent explanation', 'result-subhead'), node('p', data.modelRationale, 'detail'));
+  }
+  if (data.toolUsed === 'get_approved_help_article') {
+    parts.push(node('p', 'Used tool: Get approved help article', 'tool-note'));
   }
   result.replaceChildren(...parts);
 }

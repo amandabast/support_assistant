@@ -24,7 +24,15 @@ The .env file is ignored by Git and not served by the app. Restart after editing
 | Rules only · AI note unavailable | The key may be invalid, the model unavailable, or the API output did not validate. Check your API project/key and optional model override. The deterministic result stays visible. |
 | Rules check | Expected for missing/conflicted version, missing documents, or an already-attempted step. No model call. |
 
-Use **SUP-104 → SUP-105** in the recording. **SUP-106** is the version-clarification case. A patch-version match, conflicting version, empty KB search, and already-tried action are also available.
+## Recording guide
+
+Start with: “This is a simulated ticketing workspace. The technician gets one next step, the evidence for it, and a clear explanation when the evidence isn’t enough.”
+
+1. **SUP-104: Show the next step and its evidence.** Click **Suggest next step**. Point to the ticket’s failed restart, the log’s version **2.4.1**, and the approved **2.4.x** help article. The next step is to check the connection, then verify the dashboard refreshed after recovery. With a live key, confirm the panel shows **Agents SDK · live explanation** and **Used tool: Get approved help article**.
+2. **SUP-105: Show what’s missing and what to do instead.** The log verifies **2.5.0**, but the help search returned general restart guidance and a **2.4.x** article, not an approved article for **2.5.0**. The panel recommends manual support review, not the **2.4.x** step. Nothing is routed automatically, and the model is not called.
+3. **Optional SUP-106:** If the version itself is missing, the assistant asks for it instead of guessing. A compatible patch, conflicting versions, empty help search, and an already-tried step are also available.
+
+Close with: “The technician stays in the ticket and makes the decision. The assistant doesn’t change the ticket or send a reply.”
 
 ## Implementation
 
