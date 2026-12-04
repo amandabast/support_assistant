@@ -2,11 +2,15 @@
 
 A read-only Forge sidebar for **standard Jira Cloud**. Jira Service Management is not required. On a regular Jira issue, open **Troubleshooting assistant** in the right-hand issue context and click **Suggest next step**. The sidebar renders the next action, why it applies and its evidence. It does not create or update issues, add comments, or send replies.
 
-## Jira @mentions and assignments (Remote Agent)
+## What to run
 
-The sidebar remains the fallback. To invoke the same support workflow by @mention or assignment, enable the optional **Troubleshooting Assistant** Remote Agent. Jira passes the ticket event to a small authenticated A2A service; the service reuses the sidebar's version checks, fixtures and OpenAI output validation and returns the recommendation in Jira's agent UI. It does not post its own comments or change tickets. This is an OpenAI-powered remote service, not a ChatGPT Workspace Agent or an automatic agent installed by cloning.
+Use the Forge sidebar on `main`. It calls the **OpenAI Responses API** directly and shows the generated explanation under **Why this applies**, alongside the approved next step and its evidence. No external host, A2A connector, Agents SDK, or ChatGPT Workspace Agent setup is required.
 
-[Remote Agent setup and verification](remote/README.md) · [Atlassian connector reference](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-agent-connector/)
+- Edit [`src/support-agent.cjs`](src/support-agent.cjs) to change the assistant’s instructions.
+- [`src/openai.cjs`](src/openai.cjs) sends the instructions and eligible synthetic evidence to the Responses API. It does not trigger a saved agent by ID.
+- Jira compatibility checks choose the approved next step before any model call. The generated text explains the recommendation; it does not replace it.
+
+The [A2A version](https://github.com/amandabast/jira_support_assistant/tree/a2a-remote-agent) is preserved separately and isn't needed for this demo.
 
 ## Run it on your Jira Cloud sandbox
 
@@ -29,7 +33,7 @@ Prerequisites: Node.js 22, the [Forge CLI](https://developer.atlassian.com/platf
    forge register jira-version-aware-support
    ```
 
-3. Before deployment, set the two real Jira keys. For the working OpenAI path, set the API key as an encrypted Forge variable. Don’t paste API keys into a ticket, source file, or chat. Forge prompts for the key without passing it as a command-line argument.
+3. If you previously enabled the optional Remote Agent in your local manifest, remove its connector, endpoint and remote blocks while keeping your registered `app.id`. Skip this if you never enabled it. Then set the two real Jira keys. For the working OpenAI path, set the API key as an encrypted Forge variable. Don’t paste API keys into a ticket, source file, or chat. Forge prompts for the key without passing it as a command-line argument.
 
    ```bash
    forge variables set -e development DEMO_VERIFIED_ISSUE YOUR_FIRST_ISSUE_KEY
@@ -39,6 +43,8 @@ Prerequisites: Node.js 22, the [Forge CLI](https://developer.atlassian.com/platf
    forge deploy -e development
    forge install -e development --site YOUR_SITE.atlassian.net --product jira
    ```
+
+   If this app is already installed, deploy the update and use `forge install --upgrade -e development --site YOUR_SITE.atlassian.net --product jira` if Forge asks you to upgrade the installation. Do not register a new app for an existing checkout.
 
    The default model is `gpt-4.1-mini-2025-04-14`. If your API project doesn’t have access, set `OPENAI_MODEL` to a Responses model you can use that supports Structured Outputs, then redeploy. If you skip the key, the panel explicitly says **Rules only · API key not configured**. That state is useful for smoke testing the UI and permissions, not for claiming a live OpenAI run. Changes to Forge variables take effect after deploy.
 
@@ -70,10 +76,10 @@ The mock logs and help catalogue stay in the repository. Any corresponding Confl
 | Case | Expected result |
 | --- | --- |
 | Manual baseline | Show the Jira ticket’s failed restart and the need to inspect the log and article compatibility. |
-| Verified version | The mock run identifies version 2.4.1. The app excludes the restart guide, selects the 2.4 troubleshooting article, and shows its approved next step and evidence. With a live key, an OpenAI rationale explains the match. |
+| Verified version | The mock run identifies version 2.4.1. The app excludes the restart guide, selects the 2.4 troubleshooting article, and shows its approved next step and evidence. With a live key, the generated explanation appears under **Why this applies**. |
 | Missing version | The panel asks for the installed version. It does not show version-specific advice and makes no OpenAI call. |
 
-**What’s real:** the Jira issue view and permissioned read, the compatibility checks, and the OpenAI call when configured. **What’s mocked:** ticket content, failed-run logs and help articles. The demo binds each designated Jira key to a local log fixture. It does not connect to production telemetry or a knowledge base.
+**What’s real:** the Jira issue view and permissioned read, the compatibility checks, and the direct OpenAI call when configured. **What’s mocked:** ticket content, failed-run logs and help articles. The demo binds each designated Jira key to a local log fixture. It does not connect to production telemetry or a knowledge base.
 
 ## Where to troubleshoot
 

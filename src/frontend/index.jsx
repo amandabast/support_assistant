@@ -34,9 +34,12 @@ function Sidebar() {
         {result.mode && <Lozenge>{result.mode}</Lozenge>}
         <SectionMessage title={result.label} appearance={result.status === 'error' ? 'error' : 'information'}>
           {result.action && <Text><Strong>{result.action}</Strong></Text>}
-          <Text>{result.detail}</Text>
+          {!result.modelRationale && <Text>{result.detail}</Text>}
         </SectionMessage>
-        {result.modelRationale && <Text><Strong>AI note for agent review:</Strong> {result.modelRationale}</Text>}
+        {result.modelRationale && <>
+          <Heading size="small">Why this applies</Heading>
+          <Text>{result.modelRationale}</Text>
+        </>}
         {result.evidence?.length > 0 && <>
           <Heading size="small">Evidence</Heading>
           {result.evidence.map(source => (

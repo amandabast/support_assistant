@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { marker, attemptedLine, articles } = require('../src/fixtures.cjs');
 const { descriptionText, readDemoContext, makePlan, runWorkflow } = require('../src/workflow.cjs');
 const { makeOpenAINote } = require('../src/openai.cjs');
+const { supportAgentInstructions } = require('../src/support-agent.cjs');
 const description = [marker, 'The overnight sync failed.', 'The sales dashboard is out of date.', attemptedLine].join('\n');
 const input = { description, scenario: 'verified' };
 const apiNote = { rationale: 'The failed run is on version 2.4.1 and the 2.4 guide applies. Restart was already tried.', evidence_ids: ['ticket', 'log', 'kb-24'] };
@@ -77,6 +78,7 @@ test('Responses payload uses only synthetic fields and strict evidence IDs', asy
     const body = JSON.parse(init.body);
     assert.equal(init.method, 'POST');
     assert.equal(body.store, false);
+    assert.equal(body.instructions, supportAgentInstructions);
     assert.equal(body.text.format.strict, true);
     assert.deepEqual(body.text.format.schema.properties.evidence_ids.items.enum, apiNote.evidence_ids);
     assert.ok(!body.input.includes('UNRELATED REAL TEXT'));
