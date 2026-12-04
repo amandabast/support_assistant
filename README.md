@@ -2,15 +2,31 @@
 
 A read-only Forge sidebar for **standard Jira Cloud**. Jira Service Management is not required. On a regular Jira issue, open **Troubleshooting assistant** in the right-hand issue context and click **Suggest next step**. The sidebar renders the next action, why it applies and its evidence. It does not create or update issues, add comments, or send replies.
 
-## What to run
+## Start here: local ticket demo
 
-Use the Forge sidebar on `main`. It calls the **OpenAI Responses API** directly and shows the generated explanation under **Why this applies**, alongside the approved next step and its evidence. No external host, A2A connector, Agents SDK, or ChatGPT Workspace Agent setup is required.
+The default take-home demo is a **simulated support desk**. Select a ticket and click **Suggest next step**. The local backend checks the mock evidence, runs one OpenAI Agents SDK agent on eligible cases, and displays the result beside the ticket. No Jira account, Forge deployment, remote host, or ChatGPT Workspace Agent is required.
 
-- Edit [`src/support-agent.cjs`](src/support-agent.cjs) to change the assistant’s instructions.
-- [`src/openai.cjs`](src/openai.cjs) sends the instructions and eligible synthetic evidence to the Responses API. It does not trigger a saved agent by ID.
-- Jira compatibility checks choose the approved next step before any model call. The generated text explains the recommendation; it does not replace it.
+From the repo root, using Node.js 22 or later:
 
-The [A2A version](https://github.com/amandabast/jira_support_assistant/tree/a2a-remote-agent) is preserved separately and isn't needed for this demo.
+```bash
+npm ci --prefix demo
+npm --prefix demo start
+```
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). The button works without a key in **Rules-only rehearsal** mode. To run the live agent, create an untracked `demo/.env` file and set `OPENAI_API_KEY` there with your own OpenAI project key. Restart the server after adding it. Do not put the key in the HTML, in GitHub, or in a recording. Optional: set `OPENAI_MODEL` if your API project requires a different compatible model, or `PORT` if 3000 is in use.
+
+**What the agent does:** application code establishes the version and screens the available help articles. If one approved, untried action remains, the SDK agent reads that article through a single read-only tool and produces a short structured explanation. The panel shows the approved next step, explanation, and evidence; it never sends a reply. If no document applies or the version can't be verified, code stops before making a model call. The agent uses the OpenAI Platform via the SDK, not a saved Workspace Agent.
+
+### Record with two cases
+
+1. **SUP-104 (verified version):** show the failed restart, 2.4.1 log and help search. Click **Suggest next step**. With a valid key, the panel shows **Agents SDK · live explanation** and **Used tool: Get approved help article**. If it says Rules only, do not describe that run as live.
+2. **SUP-105 (no compatible article):** the version is known, but the catalogue has no matching article. Show **No applicable help article found** and the handoff for manual review. There is no model call. If you want a separate clarification example, use SUP-106.
+
+What’s simulated: the ticket interface, ticket text, logs and help articles. What’s live with a configured key: the workflow, SDK tool call and OpenAI-generated explanation. Follow the [demo notes](demo/README.md) for troubleshooting and test commands.
+
+## Optional: standard Jira Cloud sidebar
+
+The original Forge app remains below as a separate deployment option. It uses the same fixtures and rules, with a direct Responses API call rather than the demo's SDK adapter. The [A2A version](https://github.com/amandabast/jira_support_assistant/tree/a2a-remote-agent) is preserved on its own branch and is not needed.
 
 ## Run it on your Jira Cloud sandbox
 

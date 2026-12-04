@@ -1,0 +1,51 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { OpenAIProvider } from '@openai/agents';
+import { createAgentNote } from '../agent.mjs';
+import { cases, workflowInput } from '../cases.cjs';
+import workflow from '../../src/workflow.cjs';
+
+test('actual SDK Runner makes a read-only tool call before accepting a structured explanation', async t => {
+  const received = [];
+  const answer = { rationale: 'The log version matches the approved 2.4.x article; restarting was already tried.', evidence_ids: ['ticket', 'log', 'kb-24'] };
+  const server = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    received.push({ method: req.method, path: req.url, body });
+    const first = received.length === 1;
+    const output = first ? [{
+      type: 'function_call', id: 'fc_mock', call_id: 'call_mock',
+      name: 'get_approved_help_article', arguments: '{}', status: 'completed'
+    }] : [{
+      type: 'message', id: 'msg_mock', role: 'assistant', status: 'completed',
+      content: [{ type: 'output_text', text: JSON.stringify(answer), annotations: [] }]
+    }];
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      id: 'resp_mock_' + received.length, object: 'response', status: 'completed',
+      model: 'gpt-4.1-mini-2025-04-14', output,
+      usage: { input_tokens: 20, output_tokens: 20, total_tokens: 40 }
+    }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const provider = new OpenAIProvider({ apiKey: 'local-test-only', baseURL: 'http://127.0.0.1:' + server.address().port + '/v1' });
+  const generate = createAgentNote({ model: 'gpt-4.1-mini-2025-04-14', modelProvider: provider });
+  const plan = workflow.makePlan(workflowInput(cases[0]));
+  const result = await generate(plan.evidence);
+
+  assert.equal(received.length, 2);
+  assert.equal(received[0].path, '/v1/responses');
+  assert.equal(received[0].body.store, false);
+  assert.equal(received[0].body.tool_choice.name, 'get_approved_help_article');
+  assert.ok(!JSON.stringify(received[0].body.input).includes('kb-24'));
+  const callOutput = received[1].body.input.find(i => i.type === 'function_call_output');
+  assert.match(JSON.stringify(callOutput), /kb-24/);
+  assert.equal(result.toolUsed, 'get_approved_help_article');
+  assert.deepEqual(result.evidence_ids, answer.evidence_ids);
+  assert.equal(result.rationale, answer.rationale);
+});

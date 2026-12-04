@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support Desk · Integration troubleshooting</title>
+<link rel="stylesheet" href="/styles.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#ticket">Skip to ticket</a>
+<header class="appbar">
+  <div class="brand"><span class="brand-icon" aria-hidden="true">S</span><span>Support Desk</span></div>
+  <div class="toolbar"><span class="environment">Simulated ticketing workspace</span><span id="connection" class="badge" aria-live="polite">Loading demo</span></div>
+</header>
+<main class="frame">
+  <div class="breadcrumb"><span>Integration Support</span><span aria-hidden="true">/</span><span>Ticket detail</span></div>
+  <div class="layout">
+    <article id="ticket" class="panel" aria-labelledby="ticket-title">
+      <header class="ticket-header">
+        <div class="row"><span class="ticket-id" id="ticket-key">—</span><span class="pill"><span class="dot" aria-hidden="true"></span>Open</span></div>
+        <h1 id="ticket-title">Loading ticket…</h1>
+        <label for="case-select">Demo case</label>
+        <select id="case-select" disabled><option>Loading cases…</option></select>
+      </header>
+      <section class="block">
+        <h2>Customer report</h2>
+        <p id="report"></p>
+        <h3>Already tried</h3>
+        <ul id="attempts" class="compact"></ul>
+      </section>
+      <section class="block">
+        <h2>Failed-run log <span class="tag">Simulated</span></h2>
+        <pre id="log"></pre>
+        <div id="other-evidence"></div>
+      </section>
+      <section class="block">
+        <h2>Help search <span class="tag">Simulated</span></h2>
+        <ul id="help-articles" class="help-list"></ul>
+      </section>
+    </article>
+    <aside class="panel assistant" aria-labelledby="assistant-title">
+      <header class="assistant-header">
+        <div class="eyebrow">Integration support</div>
+        <h2 id="assistant-title">Troubleshooting assistant</h2>
+        <p>Check ticket, log, and article evidence before replying.</p>
+        <button id="suggest" type="button" disabled>Suggest next step</button>
+      </header>
+      <div id="result" class="result" aria-live="polite" aria-busy="false">
+        <div class="placeholder">The recommendation and its sources will appear here.</div>
+      </div>
+      <footer>Review-only. Nothing is posted or sent.</footer>
+    </aside>
+  </div>
+</main>
+</body>
+</html>
