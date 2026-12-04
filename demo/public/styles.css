@@ -12,3 +12,7 @@
 .next-step h3,.gap h3{margin:0 0 4px;color:var(--ink)}
 .next-step .action{margin:0}
 .gap p{color:var(--warn)}
+.help-list summary{cursor:pointer;font-weight:650}
+.article-text{font-family:inherit}
+.source-file{font-size:.78rem;color:var(--muted);font-family:monospace}
+.evidence a{color:var(--accent-dark);text-underline-offset:2px}

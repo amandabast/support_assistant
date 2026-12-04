@@ -24,6 +24,12 @@ The .env file is ignored by Git and not served by the app. Restart after editing
 | Rules only · AI note unavailable | The key may be invalid, the model unavailable, or the API output did not validate. Check your API project/key and optional model override. The deterministic result stays visible. |
 | Rules check | Expected for missing/conflicted version, missing documents, or an already-attempted step. No model call. |
 
+## Synthetic data sources
+
+- [Failed-run logs](fixtures/logs/) are separate text files. The demo reads the version from the actual log field, and the ticket shows the full log.
+- [Troubleshooting articles](fixtures/kb/) are local demo equivalents of the sandbox knowledge base. Expand an article under **Help search** to inspect it. The SDK tool reads the complete approved article from the local file.
+- The search results deliberately have no article tagged for 2.5.x. General restart guidance is not a match. The demo never calls Jira or Confluence live.
+
 ## Recording guide
 
 Start with: “This is a simulated ticketing workspace. The technician gets one next step, the evidence for it, and a clear explanation when the evidence isn’t enough.”

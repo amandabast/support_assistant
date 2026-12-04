@@ -3,6 +3,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { cases, workflowInput } = require('./cases.cjs');
 const { runWorkflow } = require('../src/workflow.cjs');
+const { readArticle } = require('./fixtures/source-files.cjs');
 const { defaultModel } = require('../src/openai.cjs');
 
 const staticFiles = {
@@ -41,7 +42,15 @@ async function readJson(req) {
 // Keep the UI guidance deterministic and local to this demo. A manual
 // review is a technician handoff, not an automatically executed action.
 function presentPlan(plan, c) {
-  const evidence = plan.evidence?.map(e => e.kind === 'Jira ticket' ? { ...e, kind: 'Mock ticket' } : e);
+  const evidence = plan.evidence?.map(e => {
+    if (e.kind === 'Jira ticket') return { ...e, kind: 'Mock ticket' };
+    if (e.id === 'log') {
+      const excerpt = e.text.split('\n').find(line => line.startsWith('message='))?.slice(8);
+      const version = e.version ? 'Connector version ' + e.version + '.' : 'Connector version not recorded.';
+      return { ...e, text: [excerpt, version].filter(Boolean).join(' ') };
+    }
+    return e;
+  });
   const nextStep = plan.action || (plan.status === 'manual' ? 'Route this ticket to manual support review.' : null);
   let gap = plan.status === 'recommend' ? null : plan.detail;
   if (plan.reason === 'no_article') {
@@ -82,7 +91,7 @@ function createDemoServer({ generateNote = null } = {}) {
         apiConfigured: !!generateNote,
         cases: cases.map(({ id, key, title, label, report, previousAttempts, log, additionalEvidence, catalog }) => ({
           id, key, title, label, report, previousAttempts, log, additionalEvidence,
-          articles: catalog.map(({ id, label, versionLine }) => ({ id, label, versionLine }))
+          articles: catalog.map(({ id, label, versionLine }) => ({ id, label, versionLine, text: readArticle(id) }))
         }))
       });
     }

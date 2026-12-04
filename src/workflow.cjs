@@ -30,7 +30,7 @@ function readDemoContext(extension, env) {
   return scenario ? { key, id: String(issue.id), scenario } : null;
 }
 
-function makePlan({ description, scenario, catalog = articles }) {
+function makePlan({ description, scenario, catalog = articles, log = logs[scenario] }) {
   const text = descriptionText(description);
   const connectionAlreadyTried = text.includes(connectionAttemptedLine);
   if (!text.includes(marker) || !text.includes(attemptedLine) || !Object.hasOwn(logs, scenario) ||
@@ -38,7 +38,6 @@ function makePlan({ description, scenario, catalog = articles }) {
     return { status: 'setup', label: 'Use a synthetic demo ticket', detail: 'Check the demo marker and attempted-step text from the README.', evidence: [] };
   }
 
-  const log = logs[scenario];
   const ticket = connectionAlreadyTried
     ? { ...syntheticTicket, text: syntheticTicket.text + ' ' + connectionAttemptedLine }
     : syntheticTicket;

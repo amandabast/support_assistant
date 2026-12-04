@@ -1,4 +1,6 @@
-const { marker, attemptedLine, connectionAttemptedLine, logs, deployment, articles } = require('../src/fixtures.cjs');
+const { marker, attemptedLine, connectionAttemptedLine, deployment, articles } = require('../src/fixtures.cjs');
+
+const { readLog } = require('./fixtures/source-files.cjs');
 
 const cases = [
   { id: 'verified', key: 'SUP-104', label: 'Verified version', expected: 'Recommend the approved next step' },
@@ -14,7 +16,7 @@ const cases = [
   report: 'Our overnight sync failed and the sales dashboard hasn’t refreshed. We tried restarting the sync, but it still failed.',
   previousAttempts: ['Restarted the sync; the failure persisted.',
     ...(c.id === 'already_tried' ? ['Checked the connector’s connection status.'] : [])],
-  log: logs[c.id],
+  log: readLog(c.id),
   additionalEvidence: c.id === 'conflict' ? [deployment] : [],
   catalog: c.id === 'empty_kb' ? [] : articles
 }));
@@ -22,6 +24,7 @@ const cases = [
 function workflowInput(c) {
   return {
     scenario: c.id,
+    log: c.log,
     description: [marker, c.report, attemptedLine,
       ...(c.id === 'already_tried' ? [connectionAttemptedLine] : [])].join('\n'),
     catalog: c.catalog

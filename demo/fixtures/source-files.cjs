@@ -1,0 +1,22 @@
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+
+const logNames = new Set(['verified', 'no_article', 'missing', 'verified_patch', 'conflict', 'empty_kb', 'already_tried']);
+const articleNames = new Set(['kb-restart', 'kb-24']);
+
+function readLog(scenario) {
+  if (!logNames.has(scenario)) throw new Error('Unknown mock log');
+  const filename = scenario + '.log';
+  const text = readFileSync(join(__dirname, 'logs', filename), 'utf8').trim();
+  const fields = [...text.matchAll(/^connector_version=(.*)$/gm)];
+  const value = fields[0]?.[1].trim();
+  const version = fields.length === 1 && /^\d+\.\d+\.\d+$/.test(value) ? value : null;
+  return { id: 'log', kind: 'Mock error log', label: 'Failed overnight run', filename, text, version };
+}
+
+function readArticle(id) {
+  if (!articleNames.has(id)) throw new Error('Unknown mock help article');
+  return readFileSync(join(__dirname, 'kb', id + '.md'), 'utf8').trim();
+}
+
+module.exports = { readLog, readArticle };

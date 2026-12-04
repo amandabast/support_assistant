@@ -1,6 +1,7 @@
 import { Agent, Runner, tool, OpenAIProvider } from '@openai/agents';
 import { z } from 'zod';
 import support from '../src/support-agent.cjs';
+import sources from './fixtures/source-files.cjs';
 
 const articleToolName = 'get_approved_help_article';
 const outputType = z.object({ rationale: z.string(), evidence_ids: z.array(z.string()) });
@@ -19,7 +20,7 @@ export function createAgentNote({ apiKey, model, modelProvider = new OpenAIProvi
       parameters: z.object({}),
       execute: async () => {
         calls++;
-        return { id: article.id, label: article.label, versionLine: article.versionLine, approvedAction: article.action };
+        return { id: article.id, label: article.label, versionLine: article.versionLine, approvedAction: article.action, articleText: sources.readArticle(article.id) };
       }
     });
     const agent = new Agent({

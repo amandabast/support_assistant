@@ -31,11 +31,17 @@ function showTicket() {
   byId('ticket-title').textContent = c.title;
   byId('report').textContent = c.report;
   byId('attempts').replaceChildren(...c.previousAttempts.map(text => node('li', text)));
+  byId('log-source').textContent = c.log.filename;
   byId('log').textContent = c.log.text;
   byId('other-evidence').replaceChildren(...c.additionalEvidence.map(e => node('pre', e.text)));
   const articles = c.articles.map(a => {
-    const li = node('li', a.label);
-    li.append(node('small', a.versionLine ? 'Version ' + a.versionLine + '.x' : 'General guidance'));
+    const li = node('li');
+    const article = node('details');
+    article.id = 'article-' + a.id;
+    const title = node('summary', a.label);
+    title.append(node('small', a.versionLine ? 'Version ' + a.versionLine + '.x' : 'General guidance'));
+    article.append(title, node('pre', a.text, 'article-text'));
+    li.append(article);
     return li;
   });
   byId('help-articles').replaceChildren(...(articles.length ? articles : [node('li', 'No articles returned.')]));
@@ -65,7 +71,23 @@ function showResult(data) {
     const list = node('ul', null, 'evidence');
     for (const source of data.evidence) {
       const li = node('li');
-      li.append(node('strong', source.kind + ' · ' + source.label), node('span', source.text));
+      const label = node('strong', source.kind + ' · ' + source.label);
+      const target = source.id === 'log' ? byId('log') :
+        source.id === 'help-search' ? byId('help-articles') : byId('article-' + source.id);
+      if (target) {
+        const link = node('a', label.textContent);
+        link.href = '#' + target.id;
+        link.addEventListener('click', event => {
+          event.preventDefault();
+          if (target.tagName === 'DETAILS') target.open = true;
+          const focus = target.querySelector('summary') || target;
+          if (focus === target) focus.tabIndex = -1;
+          focus.focus({ preventScroll: true });
+          target.scrollIntoView({ block: 'nearest' });
+        });
+        label.replaceChildren(link);
+      }
+      li.append(label, node('span', source.text));
       list.append(li);
     }
     parts.push(node('h3', 'Evidence', 'result-subhead'), list);

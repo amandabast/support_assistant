@@ -44,7 +44,10 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
   assert.equal(received[0].body.tool_choice.name, 'get_approved_help_article');
   assert.ok(!JSON.stringify(received[0].body.input).includes('kb-24'));
   const callOutput = received[1].body.input.find(i => i.type === 'function_call_output');
+  assert.match(JSON.stringify(received[0].body.input), /connector_version=2\.4\.1/);
   assert.match(JSON.stringify(callOutput), /kb-24/);
+  assert.match(JSON.stringify(callOutput), /How to troubleshoot/);
+  assert.match(JSON.stringify(callOutput), /without changing the configuration/);
   assert.equal(result.toolUsed, 'get_approved_help_article');
   assert.deepEqual(result.evidence_ids, answer.evidence_ids);
   assert.equal(result.rationale, answer.rationale);

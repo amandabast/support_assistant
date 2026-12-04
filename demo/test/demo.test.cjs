@@ -23,6 +23,11 @@ test('serves the page, lists the fixtures and labels keyless replies rules only'
   assert.match(page.headers.get('content-security-policy'), /connect-src 'self'/);
   const { cases, apiConfigured } = await (await fetch(root + '/api/cases')).json();
   assert.equal(cases.length, 7);
+  const verified = cases.find(c => c.id === 'verified');
+  assert.match(verified.log.text, /connector_version=2\.4\.1/);
+  assert.match(verified.log.filename, /verified\.log/);
+  assert.match(verified.articles.find(a => a.id === 'kb-24').text, /How to troubleshoot/);
+  assert.doesNotMatch(cases.find(c => c.id === 'missing').log.text, /connector_version=/);
   assert.equal(apiConfigured, false);
   const out = await (await suggest(root, 'verified')).json();
   assert.equal(out.ticketKey, 'SUP-104');
