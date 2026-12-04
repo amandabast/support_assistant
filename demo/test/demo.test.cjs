@@ -16,7 +16,7 @@ async function suggest(root, caseId, extra) {
     body: JSON.stringify({ caseId, fakeKey: 'unused' })
   });
 }
-test('serves the page, lists the fixtures and labels keyless replies rules only', async t => {
+test('serves fixtures without a key and reports that recommendations require the agent', async t => {
   const root = await start(t);
   const page = await fetch(root);
   assert.match(await page.text(), /Suggest next step/);
@@ -28,69 +28,40 @@ test('serves the page, lists the fixtures and labels keyless replies rules only'
   assert.match(verified.log.filename, /verified\.log/);
   assert.ok(cases.every(c => !Object.hasOwn(c, 'articles')));
   assert.doesNotMatch(cases.find(c => c.id === 'missing').log.text, /connector_version=/);
-  const out = await (await suggest(root, 'verified')).json();
-  assert.deepEqual(out.evidence.map(source => source.kind), ['Ticket', 'Failed-run log']);
-  assert.equal(out.status, 'manual');
-  assert.equal(out.eligibleArticles, undefined);
-  assert.match(out.mode, /Rules only/);
-  assert.deepEqual(out.relatedTickets.map(t => t.id).sort(), ['HIST-201', 'HIST-207']);
-  assert.ok(!out.relatedReviewed);
-  assert.equal(out.candidateTickets.length, 8);
-  assert.ok(out.candidateTickets.some(ticket => ticket.id === 'HIST-211'));
+  const reply = await suggest(root, 'verified');
+  assert.equal(reply.status, 503);
+  assert.match((await reply.json()).error, /OPENAI_API_KEY/);
 });
 
 test('returns the recommended steps, explanation, and selected sources', async t => {
-  const root = await start(t, { generateNote: async evidence => ({
-    article_id: 'kb-24',
-    steps: ['Open the affected connector and run its 2.4 connection status check.', 'After recovery, compare the dashboard timestamp with the successful run.'],
-    rationale: 'The source connection never opened, which matches this article.',
-    evidence_ids: [...evidence.map(source => source.id), 'kb-24'],
-    related_tickets: [{ id: 'HIST-201', why: 'Both failed before connecting to the source.' }]
-  }) });
+  const items = ['Run the 2.4 connection status check.', 'After recovery, compare the dashboard timestamp with the successful run.'];
+  const root = await start(t, { generateNote: async () => ({ blocks: [
+    { type: 'heading', text: 'Investigate the source connection', items: [], source_id: null },
+    { type: 'ordered_list', text: '', items, source_id: null },
+    { type: 'source', text: 'Connector 2.4 guide', items: [], source_id: 'kb-24' },
+    { type: 'link', text: 'Open related ticket', items: [], source_id: 'HIST-201' }
+  ] }) });
   const out = await (await suggest(root, 'verified')).json();
-  assert.equal(out.label, 'Recommended steps');
-  assert.match(out.detail, /source connection never opened/);
-  assert.equal(out.nextStep, undefined);
-  assert.equal(out.explanation, undefined);
-  assert.deepEqual(out.steps, ['Open the affected connector and run its 2.4 connection status check.', 'After recovery, compare the dashboard timestamp with the successful run.']);
-  assert.deepEqual(out.evidence.map(e => e.id), ['ticket', 'log', 'kb-24']);
-  assert.match(out.evidence[2].articleText, /How to troubleshoot/);
-  assert.equal(out.eligibleArticles, undefined);
-  assert.equal(out.relatedReviewed, true);
-  assert.deepEqual(out.relatedTickets.map(t => t.id), ['HIST-201']);
-  assert.match(out.relatedTickets[0].why, /before connecting/);
+  assert.deepEqual(Object.keys(out), ['blocks']);
+  assert.deepEqual(out.blocks.slice(0, 2), [
+    { type: 'heading', text: 'Investigate the source connection' }, { type: 'ordered_list', items }
+  ]);
+  assert.match(out.blocks[2].sourceText, /How to troubleshoot/);
+  assert.equal(out.blocks[3].href, '/tickets/HIST-201');
 });
 
-test('no article or history, missing version, and conflicting version skip the model and preserve their distinct results', async t => {
-  let calls = 0;
-  const root = await start(t, { generateNote: async () => { calls++; } });
-  for (const [id, status, label] of [
-    ['no_article_no_history', 'manual', 'No applicable help article found'],
-    ['missing', 'clarify', 'Version not verified'],
-    ['conflict', 'clarify', 'Version not verified']
-  ]) {
+test('the API returns agent steps with no article or with missing or conflicting versions', async t => {
+  const text = 'Inspect the installed connector record and record the source connection error.';
+  const root = await start(t, { generateNote: async () => ({ blocks: [
+    { type: 'paragraph', text, items: [], source_id: null },
+    { type: 'link', text: 'Review the failed-run log', items: [], source_id: 'log' }
+  ] }) });
+  for (const id of ['no_article_no_history', 'missing', 'conflict']) {
     const out = await (await suggest(root, id)).json();
-    assert.equal(out.status, status);
-    assert.equal(out.label, label);
-    if (status === 'manual') {
-      assert.equal(out.nextStep, 'Route this ticket to manual support review.');
-    } else {
-      assert.equal(out.nextStep, 'Can you confirm the installed connector version?');
-      assert.deepEqual(out.relatedTickets, []);
-    }
-    assert.equal(typeof out.detail, 'string');
-    const search = out.evidence.find(e => e.id === 'help-search');
-    if (id === 'no_article_no_history') {
-      assert.match(out.detail, /No approved help article covers connector version 2\.6\.0/);
-      assert.match(search.text, /other versions or general guidance/);
-      assert.doesNotMatch(search.text, /Restart the sync|Check the connection/);
-      assert.deepEqual(out.relatedTickets, []);
-      assert.equal(out.historicalLead, undefined);
-    } else {
-      assert.equal(search, undefined);
-    }
+    assert.deepEqual(out.blocks, [
+      { type: 'paragraph', text }, { type: 'link', text: 'Review the failed-run log', href: '#log' }
+    ]);
   }
-  assert.equal(calls, 0);
 });
 
 test('serves ticket details and recorded resolution notes by ticket ID', async t => {
@@ -119,20 +90,9 @@ test('rejects cross-origin and unknown cases and does not publish the environmen
 });
 
 
-test('no-article cases can show a labeled historical check and its source without a key', async t => {
-  const root = await start(t);
-  for (const [id, ticketId, check] of [
-    ['no_article', 'HIST-203', /reported an outage/],
-    ['empty_kb', 'HIST-201', /event log/]
-  ]) {
-    const out = await (await suggest(root, id)).json();
-    assert.equal(out.status, 'manual');
-    assert.match(out.mode, /Rules only/);
-    assert.equal(out.historicalLead.ticketId, ticketId);
-    assert.match(out.historicalLead.check, check);
-    assert.equal(out.nextStep, 'Review the prior resolution before choosing a fix.');
-    assert.ok(!out.evidence.some(e => e.kind === 'Help article'));
-    assert.ok(!out.relatedReviewed);
-    assert.equal(out.relatedTickets[0].id, ticketId);
-  }
+test('an unavailable agent returns an error without scripted advice', async t => {
+  const root = await start(t, { generateNote: async () => { throw new Error('network'); } });
+  const response = await suggest(root, 'no_article');
+  assert.equal(response.status, 502);
+  assert.deepEqual(await response.json(), { error: 'The agent could not return a recommendation. Try again.' });
 });

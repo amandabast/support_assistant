@@ -1,105 +1,69 @@
-const { findCandidates, chooseRelated, historicalLead, displayLimit } = require('./related-tickets.cjs');
-const manualReview = 'Route this ticket to manual support review.';
+const { findCandidates } = require('./related-tickets.cjs');
+const { readArticle } = require('./fixtures/source-files.cjs');
 
 function makePlan({ ticket, log, additionalEvidence = [], attemptedActions, catalog }) {
-  const evidence = [ticket, log];
+  const evidence = [ticket, log, ...additionalEvidence];
   const disagreement = log.version && additionalEvidence.some(source => source.version && source.version !== log.version);
   const line = /^(\d+\.\d+)\.\d+$/.exec(log.version)?.[1];
-  if (!line || disagreement) {
-    return {
-      status: 'clarify', label: 'Version not verified', nextStep: 'Can you confirm the installed connector version?',
-      detail: disagreement
-        ? 'The failed-run log and deployment record disagree. No version-specific advice was selected.'
-        : 'The failed-run log does not include a version. No version-specific advice was selected.',
-      evidence: disagreement ? [...evidence, ...additionalEvidence] : evidence
-    };
-  }
-
-  const compatible = catalog.filter(a => a.versionLine === line);
-  if (!compatible.length) {
-    return {
-      status: 'manual', reason: 'no_article', label: 'No applicable help article found', nextStep: manualReview,
-      detail: catalog.length
-        ? `No approved help article covers connector version ${log.version}.`
-        : `The help search returned no articles for connector version ${log.version}.`,
-      evidence: [...evidence, {
-        id: 'help-search', kind: 'Help search', label: 'Search results checked',
-        text: catalog.length ? 'Search results covered other versions or general guidance.' : 'No articles were returned.'
-      }]
-    };
-  }
-
+  if (!line || disagreement) return { evidence, articleCandidates: [], versionVerified: false };
   const attempted = new Set(attemptedActions);
-  const articleCandidates = compatible.filter(a => !attempted.has(a.actionId));
   return {
-    status: 'manual',
-    label: articleCandidates.length ? 'Article relevance not yet verified' : 'Review the case manually',
-    detail: articleCandidates.length
-      ? 'The listed articles match the version, but no article has been confirmed against this failure.'
-      : 'The compatible article steps were already tried. Do not suggest them again.',
-    nextStep: manualReview,
     evidence,
-    articleCandidates
+    versionVerified: true,
+    articleCandidates: catalog.filter(article => article.versionLine === line && !attempted.has(article.actionId))
   };
 }
 
-function hasExactCitations(ids, evidence) {
-  return Array.isArray(ids) && ids.length === evidence.length && evidence.every(source => ids.includes(source.id));
+async function runWorkflow(input, generateNote) {
+  const plan = makePlan(input);
+  const candidates = plan.versionVerified ? findCandidates(input) : [];
+  const note = await generateNote(plan.evidence, candidates, plan.articleCandidates, plan.versionVerified);
+  const blocks = note?.blocks;
+  if (!Array.isArray(blocks) || !blocks.length || blocks.length > 24) throw invalidResponse();
+
+  const sources = new Map(plan.evidence.map(({ id, text, excerpt }) => [id, {
+    text: excerpt ?? text, href: id === 'log' ? '#log' : undefined
+  }]));
+  for (const ticket of candidates) {
+    sources.set(ticket.id, {
+      text: ticket.resolution || ticket.summary, href: '/tickets/' + encodeURIComponent(ticket.id), newTab: true
+    });
+  }
+  const articleIds = new Set(plan.articleCandidates.map(article => article.id));
+  const references = new Set(blocks.map(block => block?.source_id).filter(id => id != null));
+  const citedArticles = [...references].filter(id => articleIds.has(id));
+  if (citedArticles.length > 1 || candidates.filter(ticket => references.has(ticket.id)).length > 2) {
+    throw invalidResponse();
+  }
+  for (const id of citedArticles) sources.set(id, { text: readArticle(id) });
+
+  const output = blocks.map(block => resolveBlock(block, sources));
+  if (!output.some(block => ['paragraph', 'ordered_list', 'bullet_list'].includes(block.type)) || !references.size) {
+    throw invalidResponse();
+  }
+  return { blocks: output };
 }
 
-async function runWorkflow(input, generateNote) {
-  const { articleCandidates = [], reason, ...plan } = makePlan(input);
-  const candidates = plan.status === 'clarify' ? [] : findCandidates(input);
-  const candidateTickets = candidates.map(({ id, title }) => ({ id, title }));
-  const relatedTickets = candidates.slice(0, displayLimit);
-  const noArticle = reason === 'no_article';
-  const fallbackLead = noArticle ? historicalLead(candidates, input) : null;
-  const addHistory = (tickets, lead) => ({
-    relatedTickets: tickets,
-    candidateTickets,
-    ...(lead ? { historicalLead: lead, nextStep: 'Review the prior resolution before choosing a fix.' } : {})
-  });
-  const leadTicket = fallbackLead && candidates.find(t => t.id === fallbackLead.ticketId);
-  const fallbackTickets = leadTicket ? [leadTicket, ...relatedTickets.filter(t => t !== leadTicket)].slice(0, displayLimit) : relatedTickets;
-  const fallback = { ...plan, ...addHistory(fallbackTickets, fallbackLead) };
+function invalidResponse() {
+  return new Error('The agent did not return a valid sourced recommendation.');
+}
 
-  if (!articleCandidates.length && !fallbackLead) return { ...fallback, mode: 'Rules check' };
-  if (!generateNote) return { ...fallback, mode: 'Rules only · API key not configured' };
-
-  try {
-    const note = await generateNote(plan.evidence, candidates, articleCandidates);
-    const rationale = note?.rationale?.trim();
-    const related = chooseRelated(candidates, note?.related_tickets);
-    const article = articleCandidates.find(candidate => candidate.id === note?.article_id);
-    const evidence = article ? [...plan.evidence, article] : plan.evidence;
-    const steps = Array.isArray(note?.steps)
-      ? note.steps.map(step => typeof step === 'string' ? step.trim() : '')
-      : null;
-    const validChoice = article
-      ? steps?.length > 0 && steps.length <= 5 && steps.every(step => step.length > 0 && step.length <= 500)
-      : note?.article_id === null && steps?.length === 0;
-
-    if (validChoice && rationale && rationale.length < 300 && hasExactCitations(note.evidence_ids, evidence) && related) {
-      if (article) {
-        return {
-          status: 'recommend', label: 'Recommended steps', steps, detail: rationale, evidence,
-          relatedTickets: related, candidateTickets, relatedReviewed: true
-        };
-      }
-      const lead = noArticle ? historicalLead(related, input) : null;
-      return {
-        ...plan,
-        ...(articleCandidates.length ? {
-          label: 'No article selected for this failure',
-          detail: 'The articles match the version, but the agent could not support a recommendation from the ticket evidence.'
-        } : {}),
-        ...addHistory(related, lead), relatedReviewed: true, explanation: rationale
-      };
+function resolveBlock(block, sources) {
+  const { type, text, items, source_id } = block ?? {};
+  const source = sources.get(source_id);
+  if (source_id !== null && !source) throw invalidResponse();
+  if (type === 'ordered_list' || type === 'bullet_list') {
+    if (!Array.isArray(items) || !items.length || items.length > 8 ||
+        items.some(item => typeof item !== 'string' || !item.trim() || item.length > 700)) {
+      throw invalidResponse();
     }
-  } catch {
-    // An API failure never hides verified evidence.
+    return { type, items };
   }
-  return { ...fallback, mode: 'Rules only · AI note unavailable' };
+  if (typeof text !== 'string' || !text.trim() || text.length > 3000) throw invalidResponse();
+  if (type === 'link' && source?.href) return { type, text, href: source.href, newTab: source.newTab };
+  if (type === 'source' && source?.text) return { type, text, sourceText: source.text };
+  if (type === 'heading' || type === 'paragraph') return { type, text };
+  throw invalidResponse();
 }
 
 module.exports = { makePlan, runWorkflow };

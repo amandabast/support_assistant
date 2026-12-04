@@ -11,7 +11,10 @@ import related from '../related-tickets.cjs';
 
 test('actual SDK Runner makes a read-only tool call before accepting a structured explanation', async t => {
   const received = [];
-  const answer = { article_id: 'kb-24', steps: ['Open the affected connector and run its 2.4 connection status check.'], rationale: 'The log version matches the approved 2.4.x article; restarting was already tried.', evidence_ids: ['ticket', 'log', 'kb-24'], related_tickets: [{ id: 'HIST-201', why: 'Neither run could connect before processing.' }] };
+  const answer = { blocks: [
+    { type: 'paragraph', text: 'Open the affected connector and run its 2.4 connection status check.', source_id: null, items: [] },
+    { type: 'source', text: 'Connector 2.4 guide', source_id: 'kb-24', items: [] }
+  ] };
   const server = createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -39,7 +42,7 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
   const generate = createAgentNote({ model: 'gpt-4.1-mini-2025-04-14', modelProvider: provider });
   const input = workflowInput(cases[0]);
   const plan = workflow.makePlan(input);
-  const result = await generate(plan.evidence, related.findCandidates(input), plan.articleCandidates);
+  const result = await generate(plan.evidence, related.findCandidates(input), plan.articleCandidates, plan.versionVerified);
 
   assert.equal(received.length, 2);
   assert.equal(received[0].path, '/v1/responses');
@@ -59,23 +62,17 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
   assert.match(JSON.stringify(callOutput), /kb-24-timeout/);
   assert.match(JSON.stringify(callOutput), /kb-24-refresh/);
   assert.doesNotMatch(JSON.stringify(callOutput), /kb-restart/);
-  assert.equal(result.article_id, 'kb-24');
-  assert.deepEqual(result.steps, answer.steps);
+  assert.deepEqual(result, answer);
   assert.match(JSON.stringify(callOutput), /without changing the configuration/);
-  assert.deepEqual(result.evidence_ids, answer.evidence_ids);
-  assert.equal(result.rationale, answer.rationale);
-  assert.deepEqual(result.related_tickets, answer.related_tickets);
 });
 
 test('historical explanation sees the completed resolution and does not call an article tool', async t => {
   let received;
-  const answer = {
-    article_id: null,
-    steps: [],
-    rationale: 'No approved article applies. The previous ticket also failed at the source connection stage.',
-    evidence_ids: ['ticket', 'log', 'help-search'],
-    related_tickets: [{ id: 'HIST-203', why: 'Both failed to connect before processing.' }]
-  };
+  const answer = { blocks: [
+    { type: 'paragraph', text: 'Compare source status history with the failed run time.', source_id: null, items: [] },
+    { type: 'link', text: 'Open HIST-203', source_id: 'HIST-203', items: [] },
+    { type: 'source', text: 'Prior resolution', source_id: 'HIST-203', items: [] }
+  ] };
   const endpoint = createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -98,6 +95,7 @@ test('historical explanation sees the completed resolution and does not call an 
   }));
   assert.equal(received.tools?.length ?? 0, 0);
   assert.match(JSON.stringify(received.input), /source outage/);
-  assert.equal(result.relatedReviewed, true);
-  assert.equal(result.historicalLead.ticketId, 'HIST-203');
+  assert.equal(result.blocks[0].text, answer.blocks[0].text);
+  assert.equal(result.blocks[1].href, '/tickets/HIST-203');
+  assert.match(result.blocks[2].sourceText, /source outage/);
 });

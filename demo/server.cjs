@@ -6,7 +6,6 @@ const { parseEnv } = require('node:util');
 const { cases, workflowInput } = require('./cases.cjs');
 const { tickets } = require('./fixtures/completed-tickets.json');
 const { runWorkflow } = require('./workflow.cjs');
-const { readArticle } = require('./fixtures/source-files.cjs');
 const defaultModel = 'gpt-4.1-mini-2025-04-14';
 
 const staticFiles = {
@@ -127,17 +126,11 @@ function createDemoServer({ generateNote = null } = {}) {
     }
     const c = caseById.get(body?.caseId);
     if (!c) return json(res, 404, { error: 'Unknown demo ticket.' });
+    if (!generateNote) return json(res, 503, { error: 'Set OPENAI_API_KEY to use the troubleshooting assistant.' });
     try {
-      const plan = await runWorkflow(workflowInput(c), generateNote);
-      return json(res, 200, {
-        ...plan,
-        evidence: plan.evidence.map(({ id, kind, label, text, excerpt, versionLine }) => ({
-          id, kind, label, text: excerpt ?? text,
-          ...(versionLine ? { articleText: readArticle(id) } : {})
-        }))
-      });
+      return json(res, 200, await runWorkflow(workflowInput(c), generateNote));
     } catch {
-      return json(res, 500, { error: 'Could not finish the recommendation. Try again.' });
+      return json(res, 502, { error: 'The agent could not return a recommendation. Try again.' });
     }
   });
 }
@@ -170,7 +163,7 @@ async function start(env = startupEnv()) {
   server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? 'Port already in use. Try PORT=3001.' : 'Could not start demo.'); process.exitCode = 1; });
   server.listen(port, '127.0.0.1', () => {
     console.log('Open http://127.0.0.1:' + port);
-    console.log(generateNote ? 'OpenAI project key configured. Verify a live result in the sidebar.' : 'Rules-only rehearsal. Set OPENAI_API_KEY in the shared .env or demo/.env for the live agent.');
+    console.log(generateNote ? 'OpenAI project key configured.' : 'Set OPENAI_API_KEY in the shared .env or demo/.env to enable recommendations.');
   });
   return server;
 }

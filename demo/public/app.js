@@ -19,15 +19,6 @@ function message(text) {
   result.replaceChildren(node('div', text, 'placeholder'));
 }
 
-function ticketLink(id, title = id) {
-  const link = node('a', title);
-  link.href = '/tickets/' + encodeURIComponent(id);
-  link.target = '_blank';
-  link.rel = 'noopener';
-  link.setAttribute('aria-label', title + ' (opens in a new tab or window)');
-  return link;
-}
-
 function showTicket() {
   activeRequest?.abort();
   activeRequest = null;
@@ -53,116 +44,32 @@ function showTicket() {
 }
 
 function showResult(data) {
-  const stop = data.status !== 'recommend';
-  const parts = [];
-  if (!data.relatedReviewed) {
-    parts.push(node('span', data.mode, 'result-label'));
-  }
-  parts.push(node('h2', data.label));
-  const next = node('section', null, 'next-step');
-  if (!stop) {
-    const steps = node('ol', null, 'compact');
-    steps.append(...data.steps.map(step => node('li', step)));
-    next.append(steps);
-  } else {
-    next.append(node('h3', 'Next step'), node('p', data.nextStep, 'action'));
-  }
-  parts.push(next);
-  if (stop) {
-    const gap = node('section', null, 'gap');
-    gap.append(node('h3', 'What’s missing or unresolved'), node('p', data.detail));
-    parts.push(gap);
-  } else {
-    parts.push(node('h3', 'Why this applies', 'result-subhead'), node('p', data.detail, 'detail'));
-  }
-
-  if (data.historicalLead) {
-    const { ticketId, check } = data.historicalLead;
-    const lead = node('section', null, 'next-step');
-    const note = node('p', 'From completed ticket ');
-    note.append(ticketLink(ticketId), ' · Not an approved fix. Confirm it fits before trying.');
-    lead.append(node('h3', 'Historical lead for technician review'), node('p', check, 'action'), note);
-    parts.push(lead);
-  }
-
-  if (data.evidence.length) {
-    parts.push(node('h3', 'Evidence', 'result-subhead'), evidenceList(data.evidence));
-  }
-  if (data.explanation) {
-    parts.push(node('h3', 'Agent explanation', 'result-subhead'), node('p', data.explanation, 'detail'));
-  }
-  parts.push(...relatedTicketDetails(data));
-  result.replaceChildren(...parts);
+  result.replaceChildren(...data.blocks.map(renderBlock));
 }
 
-function evidenceList(sources) {
-  const list = node('ul', null, 'evidence');
-  for (const source of sources) {
-    const item = node('li');
-    const title = source.kind + ' · ' + source.label;
-    if (source.articleText) {
-      const article = node('details', null, 'selected-article');
-      article.append(node('summary', title), node('pre', source.articleText, 'article-text'));
-      item.append(article);
-    } else {
-      const label = node('strong', title);
-      if (source.id === 'log') {
-        const link = node('a', title);
-        link.href = '#log';
-        label.replaceChildren(link);
-      }
-      item.append(label, node('span', source.text));
-    }
-    list.append(item);
+function renderBlock(block) {
+  if (block.type === 'heading') return node('h2', block.text);
+  if (block.type === 'paragraph') return node('p', block.text);
+  if (block.type === 'ordered_list' || block.type === 'bullet_list') {
+    const list = node(block.type === 'ordered_list' ? 'ol' : 'ul', null, 'compact');
+    list.append(...block.items.map(item => node('li', item)));
+    return list;
   }
-  return list;
-}
-
-function relatedTicketDetails(data) {
-  const parts = [node('h3', 'Related completed tickets', 'result-subhead')];
-  const relatedLabel = data.relatedReviewed ? 'Agent-reviewed matches' : 'Matched by version and keywords';
-  if (!data.relatedTickets.length) {
-    const empty = data.status === 'clarify' ? 'Verify the connector version before comparing past cases.' :
-      data.relatedReviewed ? 'The agent found no meaningful match among the candidates.' :
-      'No completed ticket matched the version and failure keywords in the last 30 days.';
-    parts.push(node('p', empty, 'detail'));
-  } else {
-    parts.push(node('p', relatedLabel + ' · Not approved guidance', 'detail'));
-    const related = node('ul', null, 'evidence');
-    for (const ticket of data.relatedTickets) {
-      const item = node('li');
-      const title = node('strong');
-      title.append(ticketLink(ticket.id, ticket.id + ' · ' + ticket.title));
-      item.append(
-        title,
-        node('p', 'Version ' + ticket.version + ' · Completed ' + ticket.completedOn, 'source-file'),
-        node('p', ticket.why || 'Shared keywords: ' + ticket.matchedKeywords.join(', ')),
-        node('p', ticket.summary, 'detail')
-      );
-      if (ticket.status === 'Completed') {
-        const notes = node('div', null, 'ticket-resolution');
-        notes.append(node('strong', 'Resolution notes'),
-          node('p', ticket.resolution || 'No resolution notes were recorded.', 'resolution-text'));
-        item.append(notes);
-      }
-      related.append(item);
+  if (block.type === 'link') {
+    const link = node('a', block.text);
+    link.href = block.href;
+    if (block.newTab) {
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.setAttribute('aria-label', block.text + ' (opens in a new tab or window)');
     }
-    parts.push(related);
+    const line = node('p');
+    line.append(link);
+    return line;
   }
-  if (data.candidateTickets.length) {
-    const shortlist = node('details');
-    const count = data.candidateTickets.length;
-    const label = data.relatedReviewed ? 'Candidates compared' : 'Candidates matched by rules';
-    const items = node('ul', null, 'evidence');
-    for (const ticket of data.candidateTickets) {
-      const item = node('li');
-      item.append(ticketLink(ticket.id, ticket.id + ' · ' + ticket.title));
-      items.append(item);
-    }
-    shortlist.append(node('summary', label + ': ' + count), items);
-    parts.push(shortlist);
-  }
-  return parts;
+  const source = node('details');
+  source.append(node('summary', block.text), node('pre', block.sourceText));
+  return source;
 }
 
 picker.addEventListener('change', showTicket);
@@ -173,7 +80,7 @@ suggest.addEventListener('click', async () => {
   activeRequest = controller;
   suggest.disabled = true;
   result.setAttribute('aria-busy', 'true');
-  message('Checking the ticket, log, and help articles…');
+  result.replaceChildren();
 
   try {
     const response = await fetch('/api/suggest', {
@@ -182,9 +89,11 @@ suggest.addEventListener('click', async () => {
       body: JSON.stringify({ caseId }),
       signal: controller.signal
     });
-    if (!response.ok) throw new Error('Request failed');
     const data = await response.json();
-    if (activeRequest === controller) showResult(data);
+    if (activeRequest === controller) {
+      if (response.ok) showResult(data);
+      else message(data.error);
+    }
   } catch {
     if (activeRequest === controller) message('The demo could not return a result. Check the local server and try again.');
   } finally {

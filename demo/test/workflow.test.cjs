@@ -2,171 +2,95 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makePlan, runWorkflow } = require('../workflow.cjs');
 const { cases, workflowInput } = require('../cases.cjs');
+
 const inputFor = id => workflowInput(cases.find(c => c.id === id));
-const input = inputFor('verified');
-const apiNote = { article_id: 'kb-24', steps: ['Open the affected connector and run its connection status check.'], rationale: 'The failed run is on version 2.4.1 and the 2.4 guide applies. Restart was already tried.', evidence_ids: ['ticket', 'log', 'kb-24'], related_tickets: [] };
+const block = (type, text = '', source_id = null, items = []) => ({ type, text, source_id, items });
 
-test('filters by version without treating an eligible article as relevant', () => {
-  const plan = makePlan(input);
-  assert.equal(plan.status, 'manual');
-  assert.deepEqual(plan.articleCandidates.map(x => x.id), ['kb-24', 'kb-24-timeout', 'kb-24-refresh']);
-  assert.deepEqual(plan.evidence.map(x => x.id), ['ticket', 'log']);
-  assert.match(plan.nextStep, /manual support review/);
+test('only compatible articles whose steps were not tried reach the agent', () => {
+  for (const id of ['verified', 'verified_patch']) {
+    const plan = makePlan(inputFor(id));
+    assert.equal(plan.versionVerified, true);
+    assert.deepEqual(plan.articleCandidates.map(article => article.id), ['kb-24', 'kb-24-timeout', 'kb-24-refresh']);
+  }
+  const tried = makePlan(inputFor('already_tried'));
+  assert.deepEqual(tried.articleCandidates.map(article => article.id), ['kb-24-timeout', 'kb-24-refresh']);
 });
 
-test('missing version produces a question and skips OpenAI', async () => {
-  let called = false;
-  const out = await runWorkflow(inputFor('missing'), async () => { called = true; return apiNote; });
-  assert.equal(called, false);
-  assert.equal(out.status, 'clarify');
-  assert.equal(out.nextStep, 'Can you confirm the installed connector version?');
-  assert.ok(!out.evidence.some(x => x.kind === 'Help article'));
+test('preserves the agent order and copy, resolving only the cited source', async () => {
+  const items = ['Check the connector connection status.', 'Record the result.'];
+  const result = await runWorkflow(inputFor('verified'), async () => ({ blocks: [
+    block('paragraph', 'The failure happened before processing.', 'log'),
+    block('heading', 'Check the failed connection'),
+    block('ordered_list', '', null, items),
+    block('source', 'Connector 2.4 guide', 'kb-24')
+  ] }));
+  assert.deepEqual(result.blocks.slice(0, 3), [
+    { type: 'paragraph', text: 'The failure happened before processing.' },
+    { type: 'heading', text: 'Check the failed connection' },
+    { type: 'ordered_list', items }
+  ]);
+  assert.equal(result.blocks[3].text, 'Connector 2.4 guide');
+  assert.match(result.blocks[3].sourceText, /How to troubleshoot/);
 });
 
-test('returns the agent’s ordered steps for the selected article', async () => {
-  const positives = [
-    ['verified', 'kb-24', [
-      'Open the affected connector and run its 2.4 connection status check. Record the result without changing configuration or requesting credentials.',
-      'After recovery, confirm the sync completed and compare the dashboard data timestamp with the successful run.'
-    ]],
-    ['processing_timeout', 'kb-24-timeout', [
-      'Compare the processing stage and last recorded row count with the last successful run.'
-    ]]
-  ];
-  for (const [id, chosen, steps] of positives) {
-    const out = await runWorkflow(inputFor(id), async (evidence, history, candidates) => {
-      assert.equal(candidates.length, 3);
-      return { ...apiNote, article_id: chosen, steps, evidence_ids: [...evidence.map(e => e.id), chosen] };
+test('cases without an eligible article still receive agent-written guidance', async () => {
+  for (const [id, versionVerified, evidenceIds] of [
+    ['missing', false, ['ticket', 'log']],
+    ['conflict', false, ['ticket', 'log', 'deployment']],
+    ['no_article_no_history', true, ['ticket', 'log']]
+  ]) {
+    const text = versionVerified ? 'Record the failed connection event and its timestamp.' :
+      'Record the installed connector version from the deployment records.';
+    const result = await runWorkflow(inputFor(id), async (evidence, tickets, articles, verified) => {
+      assert.deepEqual(evidence.map(source => source.id), evidenceIds);
+      assert.deepEqual(tickets, []);
+      assert.deepEqual(articles, []);
+      assert.equal(verified, versionVerified);
+      return { blocks: [block('paragraph', text), block('link', 'Failed-run log', 'log')] };
     });
-    assert.equal(out.status, 'recommend');
-    assert.deepEqual(out.steps, steps);
-    assert.equal(out.nextStep, undefined);
-    assert.equal(out.evidence.at(-1).id, chosen);
+    assert.deepEqual(result.blocks, [
+      { type: 'paragraph', text },
+      { type: 'link', text: 'Failed-run log', href: '#log', newTab: undefined }
+    ]);
   }
 });
 
-test('the agent can abstain even when multiple articles match the version', async () => {
-  const out = await runWorkflow(input, async () => ({
-    ...apiNote, article_id: null, steps: [], evidence_ids: ['ticket', 'log'],
-    rationale: 'The evidence does not distinguish the eligible guides.'
-  }));
-  assert.equal(out.status, 'manual');
-  assert.equal(out.label, 'No article selected for this failure');
-  assert.equal(out.nextStep, 'Route this ticket to manual support review.');
-  assert.equal(out.evidence.length, 2);
-});
-
-test('unsupported citation, duplicate IDs, no key and API failure all fall back', async () => {
-  for (const generator of [
-    undefined,
-    async () => ({ ...apiNote, evidence_ids: ['ticket', 'log', 'made-up-doc'] }),
-    async () => ({ ...apiNote, evidence_ids: ['ticket', 'log', 'log'] }),
-    async () => ({ ...apiNote, article_id: 'kb-restart', evidence_ids: ['ticket', 'log', 'kb-restart'] }),
-    async () => ({ ...apiNote, steps: [] }),
-    async () => ({ ...apiNote, steps: ['   '] }),
-    async () => ({ ...apiNote, article_id: null, evidence_ids: ['ticket', 'log'] }),
-    async () => ({ ...apiNote, rationale: 'x'.repeat(300) }),
-    async () => { throw new Error('network'); }
-  ]) {
-    const result = await runWorkflow(input, generator);
-    assert.match(result.mode, /^Rules only/);
-    assert.equal(result.nextStep, makePlan(input).nextStep);
-    assert.equal(result.steps, undefined);
-    assert.equal(result.explanation, undefined);
-  }
-});
-
-test('another patch release selects the same minor-version help article', async () => {
-  let calls = 0;
-  const result = await runWorkflow(inputFor('verified_patch'), async evidence => {
-    calls++;
-    assert.match(evidence.find(x => x.id === 'log').text, /2\.4\.8/);
-    return { ...apiNote, rationale: 'Version 2.4.8 is covered by the 2.4 article; the ticket records a restart.' };
+test('links and resolution notes are resolved from the related ticket shortlist', async () => {
+  const result = await runWorkflow(inputFor('no_article'), async (evidence, tickets) => {
+    assert.deepEqual(tickets.map(ticket => ticket.id), ['HIST-203', 'HIST-214', 'HIST-213']);
+    return { blocks: [
+      block('paragraph', 'Check the source status at the failed run time.'),
+      block('link', 'Open HIST-203', 'HIST-203'),
+      block('source', 'Resolution notes from HIST-203', 'HIST-203')
+    ] };
   });
-  assert.equal(calls, 1);
-  assert.equal(result.status, 'recommend');
-  assert.equal(result.evidence.at(-1).id, 'kb-24');
+  assert.deepEqual(result.blocks[1], { type: 'link', text: 'Open HIST-203', href: '/tickets/HIST-203', newTab: true });
+  assert.match(result.blocks[2].sourceText, /source outage/);
 });
 
-test('conflicting version sources trigger clarification and not a model call', async () => {
-  let calls = 0;
-  const result = await runWorkflow(inputFor('conflict'), async () => { calls++; });
-  assert.equal(calls, 0);
-  assert.equal(result.status, 'clarify');
-  assert.match(result.detail, /disagree/);
-  assert.equal(result.evidence.at(-1).id, 'deployment');
-});
-
-test('no article and no prior resolution stop without a model call', async () => {
-  let calls = 0;
-  const result = await runWorkflow(inputFor('no_article_no_history'), async () => { calls++; });
-  assert.equal(calls, 0);
-  assert.equal(result.status, 'manual');
-  assert.equal(result.label, 'No applicable help article found');
-  assert.equal(result.nextStep, 'Route this ticket to manual support review.');
-  assert.equal(result.historicalLead, undefined);
-});
-
-test('a checked historical lead can be surfaced, but the model can abstain', async () => {
-  const input = inputFor('no_article');
-  const note = {
-    article_id: null,
-    steps: [],
-    rationale: 'There is no applicable article. The previous ticket failed at the same connection stage.',
-    evidence_ids: ['ticket', 'log', 'help-search']
-  };
-  const result = await runWorkflow(input, async () => ({
-    ...note, related_tickets: [{ id: 'HIST-203', why: 'Both runs failed before a source connection.' }]
-  }));
-  assert.equal(result.relatedReviewed, true);
-  assert.equal(result.historicalLead.ticketId, 'HIST-203');
-  assert.match(result.historicalLead.check, /reported an outage/);
-  assert.equal(result.explanation, note.rationale);
-  const abstained = await runWorkflow(input, async () => ({ ...note, related_tickets: [] }));
-  assert.equal(abstained.relatedReviewed, true);
-  assert.equal(abstained.historicalLead, undefined);
-  assert.match(abstained.nextStep, /manual support review/);
-  for (const changed of [
-    { ...input, log: { ...input.log, stage: 'processing' } },
-    { ...input, attemptedActions: [...input.attemptedActions, 'check-source-status'] }
-  ]) {
-    const out = await runWorkflow(changed);
-    assert.equal(out.historicalLead, undefined);
-  }
-});
-
-test('an already-tried action is excluded and cannot be selected', async () => {
-  const result = await runWorkflow(inputFor('already_tried'), async (evidence, history, candidates) => {
-    assert.deepEqual(candidates.map(candidate => candidate.id), ['kb-24-timeout', 'kb-24-refresh']);
-    return apiNote; // Tries to force the filtered-out connection article.
+test('retains the related ticket search filters and shortlist limit', async () => {
+  await runWorkflow(inputFor('verified'), async (evidence, tickets) => {
+    assert.deepEqual(tickets.map(ticket => ticket.id).sort(), [
+      'HIST-201', 'HIST-202', 'HIST-207', 'HIST-208', 'HIST-209', 'HIST-210', 'HIST-211', 'HIST-212'
+    ]);
+    return { blocks: [block('paragraph', 'Record the connection error.'), block('link', 'Failed-run log', 'log')] };
   });
-  assert.match(result.mode, /^Rules only/);
-  assert.equal(result.status, 'manual');
-  assert.doesNotMatch(result.nextStep, /check the connection status/);
 });
 
-test('model cannot return tickets outside the filtered candidates, and may abstain', async () => {
-  const fallback = await runWorkflow(input, async () => ({
-    ...apiNote, related_tickets: [{ id: 'HIST-203', why: 'The keywords match, but not the version.' }]
-  }));
-  assert.match(fallback.mode, /^Rules only/);
-  assert.ok(!fallback.relatedReviewed);
-  assert.deepEqual(fallback.relatedTickets.map(t => t.id).sort(), ['HIST-201', 'HIST-207']);
-  const abstained = await runWorkflow(input, async () => apiNote);
-  assert.equal(abstained.relatedReviewed, true);
-  assert.deepEqual(abstained.relatedTickets, []);
-});
-
-
-test('the history adds ten completed records while unrelated and old cases stay out', async () => {
-  const { tickets } = require('../fixtures/completed-tickets.json');
-  assert.equal(tickets.filter(t => t.status === 'Completed').length, 15);
-  assert.equal(new Set(tickets.map(t => t.id)).size, tickets.length);
-  const out = await runWorkflow(input);
-  assert.equal(out.candidateTickets.length, 8);
-  assert.ok(out.candidateTickets.some(t => t.id === 'HIST-211'));
-  assert.ok(out.candidateTickets.every(t => !['HIST-204', 'HIST-205', 'HIST-206', 'HIST-215', 'HIST-216'].includes(t.id)));
-  const history = await runWorkflow(inputFor('no_article'));
-  assert.deepEqual(history.candidateTickets.map(t => t.id).sort(), ['HIST-203', 'HIST-213', 'HIST-214']);
-  assert.equal(history.historicalLead.ticketId, 'HIST-203');
+test('rejects unsupported references, ineligible sources and empty guidance', async () => {
+  const advice = block('paragraph', 'Record the connector error.');
+  for (const [id, blocks] of [
+    ['verified', []],
+    ['verified', [advice]],
+    ['verified', [block('source', 'Source only', 'log')]],
+    ['verified', [advice, block('link', 'Outside shortlist', 'HIST-203')]],
+    ['verified', [advice, block('link', 'Unknown destination', 'https://example.com')]],
+    ['verified', [advice, block('source', 'Ineligible article', 'kb-restart')]],
+    ['missing', [advice, block('source', 'Unverified version', 'kb-24')]],
+    ['already_tried', [advice, block('source', 'Already tried', 'kb-24')]],
+    ['verified', [advice, block('source', 'One article', 'kb-24'), block('source', 'Another article', 'kb-24-timeout')]],
+    ['verified', [block('ordered_list', '', null, [' ']), block('link', 'Log', 'log')]]
+  ]) {
+    await assert.rejects(runWorkflow(inputFor(id), async () => ({ blocks })), /valid sourced recommendation/);
+  }
 });
