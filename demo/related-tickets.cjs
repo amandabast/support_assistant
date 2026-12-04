@@ -1,6 +1,7 @@
 const { asOf, tickets } = require('./fixtures/completed-tickets.json');
 const cutoff = new Date(Date.parse(asOf) - 30 * 86_400_000).toISOString().slice(0, 10);
 const displayLimit = 2;
+const candidateLimit = 8;
 
 // Match failure-specific terms, not generic words such as “sync” or “failed.”
 const keywords = text => new Set(text.toLowerCase().match(/\b(?:connection|source|establish|timeout|processing|credentials)\b/g));
@@ -16,7 +17,7 @@ function findCandidates(input) {
     })
     .filter(t => t.matchedKeywords.length >= 2)
     .sort((a, b) => b.matchedKeywords.length - a.matchedKeywords.length || b.completedOn.localeCompare(a.completedOn))
-    .slice(0, 4);
+    .slice(0, candidateLimit);
 }
 
 function chooseRelated(candidates, choices) {

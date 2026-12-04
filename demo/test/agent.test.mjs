@@ -49,9 +49,9 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
   assert.equal(received[0].body.instructions, instructions);
   assert.equal(received[0].body.tool_choice.name, 'get_approved_help_article');
   const request = JSON.stringify(received[0].body.input);
-  assert.doesNotMatch(request, /kb-24|HIST-20[3-6]/);
-  assert.match(request, /HIST-201/);
-  assert.match(request, /HIST-202/);
+  assert.doesNotMatch(request, /kb-24|HIST-20[3-6]|HIST-21[3-6]/);
+  assert.deepEqual([...new Set(request.match(/HIST-\d+/g))].sort(),
+    ['HIST-201', 'HIST-202', 'HIST-207', 'HIST-208', 'HIST-209', 'HIST-210', 'HIST-211', 'HIST-212']);
   const callOutput = received[1].body.input.find(i => i.type === 'function_call_output');
   assert.match(JSON.stringify(received[0].body.input), /connector_version=2\.4\.1/);
   assert.match(JSON.stringify(callOutput), /kb-24/);

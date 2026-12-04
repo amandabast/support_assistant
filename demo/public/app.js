@@ -132,6 +132,15 @@ function showResult(data) {
     }
     parts.push(related);
   }
+  if (data.candidateTickets.length) {
+    const shortlist = node('details');
+    const count = data.candidateTickets.length;
+    const label = data.relatedReviewed ? 'Candidates compared' : 'Candidates matched by rules';
+    const items = node('ul', null, 'evidence');
+    items.append(...data.candidateTickets.map(ticket => node('li', ticket.id + ' · ' + ticket.title)));
+    shortlist.append(node('summary', label + ': ' + count), items);
+    parts.push(shortlist);
+  }
   result.replaceChildren(...parts);
 }
 

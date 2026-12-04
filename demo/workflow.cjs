@@ -64,6 +64,7 @@ async function runWorkflow(input, generateNote) {
   const addHistory = (tickets, lead) => ({
     ...plan,
     relatedTickets: tickets,
+    candidateTickets: candidates.map(({ id, title }) => ({ id, title })),
     ...(lead ? { historicalLead: lead, nextStep: 'Review the prior resolution before choosing a fix.' } : {})
   });
   const leadTicket = fallbackLead && candidates.find(t => t.id === fallbackLead.ticketId);

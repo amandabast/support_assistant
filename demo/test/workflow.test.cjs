@@ -128,8 +128,22 @@ test('model cannot return tickets outside the filtered candidates, and may absta
   }));
   assert.match(fallback.mode, /^Rules only/);
   assert.ok(!fallback.relatedReviewed);
-  assert.deepEqual(fallback.relatedTickets.map(t => t.id).sort(), ['HIST-201', 'HIST-202']);
+  assert.deepEqual(fallback.relatedTickets.map(t => t.id).sort(), ['HIST-201', 'HIST-207']);
   const abstained = await runWorkflow(input, async () => apiNote);
   assert.equal(abstained.relatedReviewed, true);
   assert.deepEqual(abstained.relatedTickets, []);
+});
+
+
+test('the history adds ten completed records while unrelated and old cases stay out', async () => {
+  const { tickets } = require('../fixtures/completed-tickets.json');
+  assert.equal(tickets.filter(t => t.status === 'Completed').length, 15);
+  assert.equal(new Set(tickets.map(t => t.id)).size, tickets.length);
+  const out = await runWorkflow(input);
+  assert.equal(out.candidateTickets.length, 8);
+  assert.ok(out.candidateTickets.some(t => t.id === 'HIST-211'));
+  assert.ok(out.candidateTickets.every(t => !['HIST-204', 'HIST-205', 'HIST-206', 'HIST-215', 'HIST-216'].includes(t.id)));
+  const history = await runWorkflow(inputFor('no_article'));
+  assert.deepEqual(history.candidateTickets.map(t => t.id).sort(), ['HIST-203', 'HIST-213', 'HIST-214']);
+  assert.equal(history.historicalLead.ticketId, 'HIST-203');
 });

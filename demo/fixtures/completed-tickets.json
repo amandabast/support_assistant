@@ -60,6 +60,96 @@
       "status": "Completed",
       "completedOn": "2026-12-02",
       "summary": "A CSV export omitted column headings. The overnight sync itself succeeded."
+    },
+    {
+      "id": "HIST-207",
+      "title": "Connection to the source failed before any rows loaded",
+      "version": "2.4.1",
+      "status": "Completed",
+      "completedOn": "2026-12-01",
+      "summary": "The overnight run could not establish a connection to the source. Restarting reproduced the same failure before any rows began loading.",
+      "resolution": "The next scheduled run succeeded after the source recovered. Support recorded a source-side availability incident."
+    },
+    {
+      "id": "HIST-208",
+      "title": "Source connection succeeded, then record mapping failed",
+      "version": "2.4.1",
+      "status": "Completed",
+      "completedOn": "2026-11-30",
+      "summary": "The run could establish a connection to the source; it failed after reading the first batch because a required field had been renamed.",
+      "resolution": "The technician confirmed the field mapping issue. This was not a connection failure."
+    },
+    {
+      "id": "HIST-209",
+      "title": "Source connection warning after a successful sync",
+      "version": "2.4.1",
+      "status": "Completed",
+      "completedOn": "2026-11-28",
+      "summary": "The sync established a connection to the source and imported all rows. A warning logged during cleanup looked like a failed run.",
+      "resolution": "The technician confirmed the dashboard had refreshed before the warning. No troubleshooting change was needed."
+    },
+    {
+      "id": "HIST-210",
+      "title": "Connection to a different source failed in a manual test",
+      "version": "2.4.1",
+      "status": "Completed",
+      "completedOn": "2026-11-26",
+      "summary": "A technician could not establish a connection to a newly configured test source. The existing scheduled sales sync kept running.",
+      "resolution": "The issue was limited to the new test connection. The sales dashboard was not affected."
+    },
+    {
+      "id": "HIST-211",
+      "title": "Source connection passed, but the sales dashboard stayed stale",
+      "version": "2.4.1",
+      "status": "Completed",
+      "completedOn": "2026-11-24",
+      "summary": "The overnight run established a connection to the source and completed. The dashboard still showed yesterday’s data.",
+      "resolution": "The dashboard refresh had stalled after the successful sync. The technician confirmed a reporting-side delay."
+    },
+    {
+      "id": "HIST-212",
+      "title": "Source connection failed only after the connector had loaded rows",
+      "version": "2.4.1",
+      "status": "Completed",
+      "completedOn": "2026-11-22",
+      "summary": "The run established a connection to the source, loaded rows, then lost the connection partway through the sync.",
+      "resolution": "The logs showed an interruption mid-run, not a failure to establish the initial connection. The next scheduled run completed."
+    },
+    {
+      "id": "HIST-213",
+      "title": "Connection error displayed for a source after sync completion",
+      "version": "2.5.0",
+      "status": "Completed",
+      "completedOn": "2026-12-02",
+      "summary": "The run established a connection to the source and completed. A separate health check later reported a connection error.",
+      "resolution": "The technician verified the sales dashboard was current; the error did not belong to the reported sync run."
+    },
+    {
+      "id": "HIST-214",
+      "title": "Connection failure before loading a newly added source",
+      "version": "2.5.0",
+      "status": "Completed",
+      "completedOn": "2026-11-27",
+      "summary": "A test could not establish a connection to a newly added source while the scheduled production connector remained healthy.",
+      "resolution": "Support isolated the issue to the new test integration. No production change was required."
+    },
+    {
+      "id": "HIST-215",
+      "title": "Source connection failed during the nightly sync",
+      "version": "2.4.8",
+      "status": "Completed",
+      "completedOn": "2026-11-25",
+      "summary": "The overnight run could not establish a connection to the source. A restart did not restore the connection.",
+      "resolution": "The next scheduled run succeeded; the cause wasn’t confirmed."
+    },
+    {
+      "id": "HIST-216",
+      "title": "Early-stage source connection error in October",
+      "version": "2.4.1",
+      "status": "Completed",
+      "completedOn": "2026-10-30",
+      "summary": "The overnight run could not establish a connection to the source. The dashboard stayed stale after a restart.",
+      "resolution": "A later run recovered. This ticket predates the current lookback."
     }
   ]
 }

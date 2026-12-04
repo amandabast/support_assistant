@@ -34,8 +34,10 @@ test('serves the page, lists the fixtures and labels keyless replies rules only'
   assert.equal(out.status, 'recommend');
   assert.match(out.mode, /Rules only/);
   assert.equal(out.toolUsed, undefined);
-  assert.deepEqual(out.relatedTickets.map(t => t.id).sort(), ['HIST-201', 'HIST-202']);
+  assert.deepEqual(out.relatedTickets.map(t => t.id).sort(), ['HIST-201', 'HIST-207']);
   assert.ok(!out.relatedReviewed);
+  assert.equal(out.candidateTickets.length, 8);
+  assert.ok(out.candidateTickets.some(ticket => ticket.id === 'HIST-211'));
 });
 
 test('returns the generated explanation and real adapter tool marker with a valid result', async t => {
