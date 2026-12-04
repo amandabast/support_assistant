@@ -6,6 +6,7 @@ import sources from './fixtures/source-files.cjs';
 const articleToolName = 'get_version_compatible_articles';
 const outputType = z.object({
   article_id: z.string().nullable(),
+  steps: z.array(z.string()),
   rationale: z.string(),
   evidence_ids: z.array(z.string()),
   related_tickets: z.array(z.object({ id: z.string(), why: z.string() }))
@@ -25,8 +26,8 @@ export function createAgentNote({ apiKey, model, modelProvider = new OpenAIProvi
       parameters: z.object({}),
       execute: async () => {
         calls++;
-        return articleCandidates.map(({ id, label, versionLine, action }) => ({
-          id, label, versionLine, documentedAction: action, articleText: sources.readArticle(id)
+        return articleCandidates.map(({ id, label, versionLine }) => ({
+          id, label, versionLine, articleText: sources.readArticle(id)
         }));
       }
     })] : [];
@@ -45,6 +46,6 @@ export function createAgentNote({ apiKey, model, modelProvider = new OpenAIProvi
     if (!result.finalOutput || (hasArticles && (calls !== 1 || !usedTool))) {
       throw new Error('Expected a structured response grounded in the supplied evidence');
     }
-    return { ...result.finalOutput, ...(usedTool ? { toolUsed: articleToolName } : {}) };
+    return result.finalOutput;
   };
 }

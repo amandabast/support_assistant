@@ -4,6 +4,7 @@ const byId = id => document.getElementById(id);
 const picker = byId('case-select');
 const suggest = byId('suggest');
 const result = byId('result');
+const placeholder = result.firstElementChild.textContent;
 const caseMap = new Map();
 let activeRequest;
 
@@ -18,6 +19,15 @@ function message(text) {
   result.replaceChildren(node('div', text, 'placeholder'));
 }
 
+function ticketLink(id, title = id) {
+  const link = node('a', title);
+  link.href = '/tickets/' + encodeURIComponent(id);
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.setAttribute('aria-label', title + ' (opens in a new tab or window)');
+  return link;
+}
+
 function showTicket() {
   activeRequest?.abort();
   activeRequest = null;
@@ -28,32 +38,35 @@ function showTicket() {
   byId('ticket-key').textContent = c.key;
   byId('ticket-title').textContent = c.title;
   byId('report').textContent = c.report;
+  const logVersion = c.log.version;
+  const conflictingSource = c.additionalEvidence.find(source => source.version && source.version !== logVersion);
+  let versionText = logVersion || 'Not recorded in the log';
+  if (logVersion && conflictingSource) {
+    versionText = `Conflict (${logVersion} in the log, ${conflictingSource.version} in the deployment record)`;
+  }
+  byId('connector-version').textContent = versionText;
   byId('attempts').replaceChildren(...c.previousAttempts.map(text => node('li', text)));
   byId('log-source').textContent = c.log.filename;
   byId('log').textContent = c.log.text;
   byId('other-evidence').replaceChildren(...c.additionalEvidence.map(e => node('pre', e.text)));
-  const articles = c.articles.map(a => {
-    const li = node('li');
-    const article = node('details');
-    article.id = 'article-' + a.id;
-    const title = node('summary', a.label);
-    title.append(node('small', a.versionLine ? 'Version ' + a.versionLine + '.x' : 'General guidance'));
-    article.append(title, node('pre', a.text, 'article-text'));
-    li.append(article);
-    return li;
-  });
-  byId('help-articles').replaceChildren(...(articles.length ? articles : [node('li', 'No articles returned.')]));
-  message('See one next step, its evidence, and what could not be verified.');
+  message(placeholder);
 }
 
 function showResult(data) {
   const stop = data.status !== 'recommend';
-  const parts = [
-    node('span', data.mode, 'result-label' + (stop ? ' stop' : '')),
-    node('h2', data.label)
-  ];
+  const parts = [];
+  if (!data.relatedReviewed) {
+    parts.push(node('span', data.mode, 'result-label'));
+  }
+  parts.push(node('h2', data.label));
   const next = node('section', null, 'next-step');
-  next.append(node('h3', 'Next step'), node('p', data.nextStep, 'action'));
+  if (!stop) {
+    const steps = node('ol', null, 'compact');
+    steps.append(...data.steps.map(step => node('li', step)));
+    next.append(steps);
+  } else {
+    next.append(node('h3', 'Next step'), node('p', data.nextStep, 'action'));
+  }
   parts.push(next);
   if (stop) {
     const gap = node('section', null, 'gap');
@@ -66,48 +79,48 @@ function showResult(data) {
   if (data.historicalLead) {
     const { ticketId, check } = data.historicalLead;
     const lead = node('section', null, 'next-step');
-    const citation = node('a', ticketId);
-    citation.href = '#related-' + ticketId;
-    citation.addEventListener('click', () => { byId('related-' + ticketId).open = true; });
     const note = node('p', 'From completed ticket ');
-    note.append(citation, ' · Not an approved fix. Confirm it fits before trying.');
+    note.append(ticketLink(ticketId), ' · Not an approved fix. Confirm it fits before trying.');
     lead.append(node('h3', 'Historical lead for technician review'), node('p', check, 'action'), note);
     parts.push(lead);
   }
 
   if (data.evidence.length) {
-    const list = node('ul', null, 'evidence');
-    for (const source of data.evidence) {
-      const li = node('li');
-      const label = node('strong', source.kind + ' · ' + source.label);
-      const target = source.id === 'log' ? byId('log') :
-        source.id === 'help-search' ? byId('help-articles') : byId('article-' + source.id);
-      if (target) {
-        const link = node('a', label.textContent);
-        link.href = '#' + target.id;
-        link.addEventListener('click', event => {
-          event.preventDefault();
-          if (target.tagName === 'DETAILS') target.open = true;
-          const focus = target.querySelector('summary') || target;
-          if (focus === target) focus.tabIndex = -1;
-          focus.focus({ preventScroll: true });
-          target.scrollIntoView({ block: 'nearest' });
-        });
+    parts.push(node('h3', 'Evidence', 'result-subhead'), evidenceList(data.evidence));
+  }
+  if (data.explanation) {
+    parts.push(node('h3', 'Agent explanation', 'result-subhead'), node('p', data.explanation, 'detail'));
+  }
+  parts.push(...relatedTicketDetails(data));
+  result.replaceChildren(...parts);
+}
+
+function evidenceList(sources) {
+  const list = node('ul', null, 'evidence');
+  for (const source of sources) {
+    const item = node('li');
+    const title = source.kind + ' · ' + source.label;
+    if (source.articleText) {
+      const article = node('details', null, 'selected-article');
+      article.append(node('summary', title), node('pre', source.articleText, 'article-text'));
+      item.append(article);
+    } else {
+      const label = node('strong', title);
+      if (source.id === 'log') {
+        const link = node('a', title);
+        link.href = '#log';
         label.replaceChildren(link);
       }
-      li.append(label, node('span', source.text));
-      list.append(li);
+      item.append(label, node('span', source.text));
     }
-    parts.push(node('h3', 'Evidence', 'result-subhead'), list);
+    list.append(item);
   }
-  if (data.modelRationale) {
-    parts.push(node('h3', 'Agent explanation', 'result-subhead'), node('p', data.modelRationale, 'detail'));
-  }
-  if (data.toolUsed === 'get_version_compatible_articles') {
-    parts.push(node('p', 'Used tool: Read version-compatible articles', 'tool-note'));
-  }
+  return list;
+}
+
+function relatedTicketDetails(data) {
+  const parts = [node('h3', 'Related completed tickets', 'result-subhead')];
   const relatedLabel = data.relatedReviewed ? 'Agent-reviewed matches' : 'Matched by version and keywords';
-  parts.push(node('h3', 'Related completed tickets', 'result-subhead'));
   if (!data.relatedTickets.length) {
     const empty = data.status === 'clarify' ? 'Verify the connector version before comparing past cases.' :
       data.relatedReviewed ? 'The agent found no meaningful match among the candidates.' :
@@ -118,37 +131,38 @@ function showResult(data) {
     const related = node('ul', null, 'evidence');
     for (const ticket of data.relatedTickets) {
       const item = node('li');
-      const card = node('details');
-      card.id = 'related-' + ticket.id;
-      card.append(
-        node('summary', ticket.id + ' · ' + ticket.title),
+      const title = node('strong');
+      title.append(ticketLink(ticket.id, ticket.id + ' · ' + ticket.title));
+      item.append(
+        title,
         node('p', 'Version ' + ticket.version + ' · Completed ' + ticket.completedOn, 'source-file'),
         node('p', ticket.why || 'Shared keywords: ' + ticket.matchedKeywords.join(', ')),
         node('p', ticket.summary, 'detail')
       );
-      if (ticket.resolution) card.append(node('p', 'Recorded resolution: ' + ticket.resolution));
-      item.append(card);
+      if (ticket.status === 'Completed') {
+        const notes = node('div', null, 'ticket-resolution');
+        notes.append(node('strong', 'Resolution notes'),
+          node('p', ticket.resolution || 'No resolution notes were recorded.', 'resolution-text'));
+        item.append(notes);
+      }
       related.append(item);
     }
     parts.push(related);
-  }
-  if (data.eligibleArticles.length) {
-    const shortlist = node('details');
-    const items = node('ul', null, 'evidence');
-    items.append(...data.eligibleArticles.map(article => node('li', article.label)));
-    shortlist.append(node('summary', 'Version-compatible articles: ' + data.eligibleArticles.length), items);
-    parts.push(shortlist);
   }
   if (data.candidateTickets.length) {
     const shortlist = node('details');
     const count = data.candidateTickets.length;
     const label = data.relatedReviewed ? 'Candidates compared' : 'Candidates matched by rules';
     const items = node('ul', null, 'evidence');
-    items.append(...data.candidateTickets.map(ticket => node('li', ticket.id + ' · ' + ticket.title)));
+    for (const ticket of data.candidateTickets) {
+      const item = node('li');
+      item.append(ticketLink(ticket.id, ticket.id + ' · ' + ticket.title));
+      items.append(item);
+    }
     shortlist.append(node('summary', label + ': ' + count), items);
     parts.push(shortlist);
   }
-  result.replaceChildren(...parts);
+  return parts;
 }
 
 picker.addEventListener('change', showTicket);
@@ -194,11 +208,8 @@ suggest.addEventListener('click', async () => {
       return option;
     }));
     picker.disabled = false;
-    byId('connection').textContent = data.apiConfigured ? 'OpenAI key configured' : 'Rules-only rehearsal';
-    byId('connection').classList.toggle('live', data.apiConfigured);
     showTicket();
   } catch {
-    byId('connection').textContent = 'Demo unavailable';
     message('Start the local demo server and refresh this page.');
   }
 })();

@@ -11,7 +11,7 @@ import related from '../related-tickets.cjs';
 
 test('actual SDK Runner makes a read-only tool call before accepting a structured explanation', async t => {
   const received = [];
-  const answer = { article_id: 'kb-24', rationale: 'The log version matches the approved 2.4.x article; restarting was already tried.', evidence_ids: ['ticket', 'log', 'kb-24'], related_tickets: [{ id: 'HIST-201', why: 'Neither run could connect before processing.' }] };
+  const answer = { article_id: 'kb-24', steps: ['Open the affected connector and run its 2.4 connection status check.'], rationale: 'The log version matches the approved 2.4.x article; restarting was already tried.', evidence_ids: ['ticket', 'log', 'kb-24'], related_tickets: [{ id: 'HIST-201', why: 'Neither run could connect before processing.' }] };
   const server = createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -60,8 +60,8 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
   assert.match(JSON.stringify(callOutput), /kb-24-refresh/);
   assert.doesNotMatch(JSON.stringify(callOutput), /kb-restart/);
   assert.equal(result.article_id, 'kb-24');
+  assert.deepEqual(result.steps, answer.steps);
   assert.match(JSON.stringify(callOutput), /without changing the configuration/);
-  assert.equal(result.toolUsed, 'get_version_compatible_articles');
   assert.deepEqual(result.evidence_ids, answer.evidence_ids);
   assert.equal(result.rationale, answer.rationale);
   assert.deepEqual(result.related_tickets, answer.related_tickets);
@@ -71,6 +71,7 @@ test('historical explanation sees the completed resolution and does not call an 
   let received;
   const answer = {
     article_id: null,
+    steps: [],
     rationale: 'No approved article applies. The previous ticket also failed at the source connection stage.',
     evidence_ids: ['ticket', 'log', 'help-search'],
     related_tickets: [{ id: 'HIST-203', why: 'Both failed to connect before processing.' }]
@@ -99,5 +100,4 @@ test('historical explanation sees the completed resolution and does not call an 
   assert.match(JSON.stringify(received.input), /source outage/);
   assert.equal(result.relatedReviewed, true);
   assert.equal(result.historicalLead.ticketId, 'HIST-203');
-  assert.equal(result.toolUsed, undefined);
 });

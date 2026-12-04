@@ -37,8 +37,8 @@ function historicalLead(related, input) {
   const eligible = related.filter(t => t.failureStage === input.log.stage && t.reviewCheck &&
     !input.attemptedActions.includes(t.reviewCheck.actionId));
   if (eligible.length !== 1) return null;
-  const { id, resolution, reviewCheck } = eligible[0];
-  return { ticketId: id, resolution, check: reviewCheck.text };
+  const { id, reviewCheck } = eligible[0];
+  return { ticketId: id, check: reviewCheck.text };
 }
 
 module.exports = { findCandidates, chooseRelated, historicalLead, displayLimit };

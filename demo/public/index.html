@@ -11,7 +11,7 @@
 <a class="skip" href="#ticket">Skip to ticket</a>
 <header class="appbar">
   <div class="brand"><span class="brand-icon" aria-hidden="true">S</span><span>Support Desk</span></div>
-  <div class="toolbar"><span class="environment">Simulated ticketing workspace</span><span id="connection" class="badge" aria-live="polite">Loading demo</span></div>
+  <span class="environment">Simulated ticketing workspace</span>
 </header>
 <main class="frame">
   <div class="breadcrumb"><span>Integration Support</span><span aria-hidden="true">/</span><span>Ticket detail</span></div>
@@ -26,18 +26,15 @@
       <section class="block">
         <h2>Customer report</h2>
         <p id="report"></p>
+        <p class="connector-version"><strong>Connector version</strong> <span id="connector-version">—</span></p>
         <h3>Already tried</h3>
         <ul id="attempts" class="compact"></ul>
       </section>
       <section class="block">
-        <h2>Failed-run log <span class="tag">Simulated</span></h2>
+        <h2>Failed-run log</h2>
         <p id="log-source" class="source-file"></p>
-        <pre id="log"></pre>
+        <pre id="log" tabindex="-1"></pre>
         <div id="other-evidence"></div>
-      </section>
-      <section class="block">
-        <h2>Help search <span class="tag">Simulated</span></h2>
-        <ul id="help-articles" class="help-list"></ul>
       </section>
     </article>
     <aside class="panel assistant" aria-labelledby="assistant-title">
@@ -48,7 +45,7 @@
         <button id="suggest" type="button" disabled>Suggest next step</button>
       </header>
       <div id="result" class="result" aria-live="polite" aria-busy="false">
-        <div class="placeholder">See one next step, its evidence, and what could not be verified.</div>
+        <div class="placeholder">See recommended steps and their supporting evidence.</div>
       </div>
       <footer>Review-only. Nothing is posted or sent.</footer>
     </aside>

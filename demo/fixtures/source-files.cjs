@@ -5,7 +5,7 @@ const logNames = new Set(['verified', 'no_article', 'missing', 'verified_patch',
 const articleNames = new Set(['kb-restart', 'kb-24', 'kb-24-timeout', 'kb-24-refresh']);
 
 function readLog(scenario) {
-  if (!logNames.has(scenario)) throw new Error('Unknown mock log');
+  if (!logNames.has(scenario)) throw new Error('Unknown log');
   const filename = scenario + '.log';
   const text = readFileSync(join(__dirname, 'logs', filename), 'utf8').trim();
   const fields = [...text.matchAll(/^connector_version=(.*)$/gm)];
@@ -15,13 +15,13 @@ function readLog(scenario) {
   const message = /^message=(.*)$/m.exec(text)?.[1];
   const versionNote = version ? `Connector version ${version}.` : 'Connector version not recorded.';
   return {
-    id: 'log', kind: 'Mock error log', label: 'Failed overnight run', filename, text, version, stage,
+    id: 'log', kind: 'Failed-run log', label: 'Failed overnight run', filename, text, version, stage,
     excerpt: [message, versionNote].filter(Boolean).join(' ')
   };
 }
 
 function readArticle(id) {
-  if (!articleNames.has(id)) throw new Error('Unknown mock help article');
+  if (!articleNames.has(id)) throw new Error('Unknown help article');
   return readFileSync(join(__dirname, 'kb', id + '.md'), 'utf8').trim();
 }
 
