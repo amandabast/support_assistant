@@ -11,7 +11,12 @@ function readLog(scenario) {
   const fields = [...text.matchAll(/^connector_version=(.*)$/gm)];
   const value = fields[0]?.[1].trim();
   const version = fields.length === 1 && /^\d+\.\d+\.\d+$/.test(value) ? value : null;
-  return { id: 'log', kind: 'Mock error log', label: 'Failed overnight run', filename, text, version };
+  const message = /^message=(.*)$/m.exec(text)?.[1];
+  const versionNote = version ? `Connector version ${version}.` : 'Connector version not recorded.';
+  return {
+    id: 'log', kind: 'Mock error log', label: 'Failed overnight run', filename, text, version,
+    excerpt: [message, versionNote].filter(Boolean).join(' ')
+  };
 }
 
 function readArticle(id) {

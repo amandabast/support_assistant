@@ -39,36 +39,14 @@ async function readJson(req) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
-// Keep the UI guidance deterministic and local to this demo. A manual
-// review is a technician handoff, not an automatically executed action.
-function presentPlan(plan, c) {
-  const evidence = plan.evidence?.map(e => {
-    if (e.id === 'log') {
-      const excerpt = e.text.split('\n').find(line => line.startsWith('message='))?.slice(8);
-      const version = e.version ? 'Connector version ' + e.version + '.' : 'Connector version not recorded.';
-      return { ...e, text: [excerpt, version].filter(Boolean).join(' ') };
-    }
-    return e;
-  });
-  const nextStep = plan.action || (plan.status === 'manual' ? 'Route this ticket to manual support review.' : null);
-  let gap = plan.status === 'recommend' ? null : plan.detail;
-  if (plan.reason === 'no_article') {
-    const version = c.log.version;
-    gap = c.catalog.length
-      ? `No approved help article covers connector version ${version}.`
-      : `The help search returned no articles for connector version ${version}.`;
-    const results = c.catalog.map(article => article.label + (article.versionLine ? '' : ' (general guidance)'));
-    evidence.push({
-      id: 'help-search',
-      kind: 'Mock help search',
-      label: 'Search results checked',
-      text: results.length ? `Returned: ${results.join('; ')}. None covers ${version}.` : 'No articles were returned.'
-    });
-  }
-  return { nextStep, gap, evidence };
-}
-
 function createDemoServer({ generateNote = null } = {}) {
+  const caseList = {
+    apiConfigured: Boolean(generateNote),
+    cases: cases.map(({ id, key, title, label, report, previousAttempts, log, additionalEvidence, catalog }) => ({
+      id, key, title, label, report, previousAttempts, log, additionalEvidence,
+      articles: catalog.map(({ id, label, versionLine }) => ({ id, label, versionLine, text: readArticle(id) }))
+    }))
+  };
   return createServer(async (req, res) => {
     const host = req.headers.host;
     if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host || '')) {
@@ -86,13 +64,7 @@ function createDemoServer({ generateNote = null } = {}) {
       }
     }
     if (req.method === 'GET' && req.url === '/api/cases') {
-      return json(res, 200, {
-        apiConfigured: !!generateNote,
-        cases: cases.map(({ id, key, title, label, report, previousAttempts, log, additionalEvidence, catalog }) => ({
-          id, key, title, label, report, previousAttempts, log, additionalEvidence,
-          articles: catalog.map(({ id, label, versionLine }) => ({ id, label, versionLine, text: readArticle(id) }))
-        }))
-      });
+      return json(res, 200, caseList);
     }
     if (req.method !== 'POST' || req.url !== '/api/suggest') return json(res, 404, { error: 'Not found.' });
     if (req.headers['content-type']?.split(';')[0] !== 'application/json') return json(res, 415, { error: 'Send JSON.' });
@@ -108,17 +80,11 @@ function createDemoServer({ generateNote = null } = {}) {
     const c = caseById.get(body?.caseId);
     if (!c) return json(res, 404, { error: 'Unknown demo ticket.' });
     try {
-      let toolUsed;
-      const plan = await runWorkflow(workflowInput(c), generateNote && (async evidence => {
-        const note = await generateNote(evidence);
-        toolUsed = note.toolUsed;
-        return note;
-      }));
+      const plan = await runWorkflow(workflowInput(c), generateNote);
       return json(res, 200, {
         ...plan, ticketKey: c.key,
-        ...presentPlan(plan, c),
-        ...(plan.modelRationale && toolUsed ? { toolUsed } : {}),
-        mode: plan.mode === 'OpenAI rationale + verified rule' ? 'Agents SDK · live explanation' : plan.mode
+        evidence: plan.evidence.map(({ id, kind, label, text, excerpt }) =>
+          ({ id, kind, label, text: excerpt ?? text }))
       });
     } catch {
       return json(res, 500, { error: 'Could not finish the recommendation. Try again.' });

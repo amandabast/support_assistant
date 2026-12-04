@@ -1,8 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { articles } = require('../evidence.cjs');
 const { makePlan, runWorkflow } = require('../workflow.cjs');
-const { cases, workflowInput } = require('../cases.cjs');
+const { articles, cases, workflowInput } = require('../cases.cjs');
 const inputFor = id => workflowInput(cases.find(c => c.id === id));
 const input = inputFor('verified');
 const apiNote = { rationale: 'The failed run is on version 2.4.1 and the 2.4 guide applies. Restart was already tried.', evidence_ids: ['ticket', 'log', 'kb-24'] };
@@ -10,7 +9,7 @@ const apiNote = { rationale: 'The failed run is on version 2.4.1 and the 2.4 gui
 test('selects the compatible action and excludes restart', () => {
   const plan = makePlan(input);
   assert.equal(plan.status, 'recommend');
-  assert.match(plan.action, /check the connection/);
+  assert.match(plan.nextStep, /check the connection/);
   assert.deepEqual(plan.evidence.map(x => x.id), ['ticket', 'log', 'kb-24']);
 });
 
@@ -19,7 +18,7 @@ test('missing version produces a question and skips OpenAI', async () => {
   const out = await runWorkflow(inputFor('missing'), async () => { called = true; return apiNote; });
   assert.equal(called, false);
   assert.equal(out.status, 'clarify');
-  assert.equal(out.action, 'Can you confirm the installed connector version?');
+  assert.equal(out.nextStep, 'Can you confirm the installed connector version?');
   assert.ok(!out.evidence.some(x => x.kind === 'Mock help article'));
 });
 
@@ -34,22 +33,24 @@ test('incompatible or ambiguous articles trigger manual review', async () => {
 
 test('valid model note is shown without changing the rule-selected action', async () => {
   const result = await runWorkflow(input, async () => apiNote);
-  assert.match(result.mode, /^OpenAI/);
+  assert.match(result.mode, /^Agents SDK/);
   assert.equal(result.modelRationale, apiNote.rationale);
-  assert.equal(result.action, makePlan(input).action);
+  assert.equal(result.nextStep, makePlan(input).nextStep);
 });
 
 test('unsupported citation, duplicate IDs, no key and API failure all fall back', async () => {
   for (const generator of [
     undefined,
-    async () => ({ ...apiNote, evidence_ids: ['ticket', 'log', 'made-up-doc'] }),
+    async () => ({ ...apiNote, evidence_ids: ['ticket', 'log', 'made-up-doc'], toolUsed: 'get_approved_help_article' }),
     async () => ({ ...apiNote, evidence_ids: ['ticket', 'log', 'log'] }),
+    async () => ({ ...apiNote, rationale: 'x'.repeat(300) }),
     async () => { throw new Error('network'); }
   ]) {
     const result = await runWorkflow(input, generator);
     assert.match(result.mode, /^Rules only/);
-    assert.equal(result.action, makePlan(input).action);
+    assert.equal(result.nextStep, makePlan(input).nextStep);
     assert.equal(result.modelRationale, undefined);
+    assert.equal(result.toolUsed, undefined);
   }
 });
 
@@ -82,8 +83,8 @@ test('verified version with no matching article, and empty help results, both st
     assert.equal(result.status, 'manual');
     assert.equal(result.reason, 'no_article');
     assert.equal(result.label, 'No applicable help article found');
-    assert.match(result.detail, scenario === 'no_article' ? /none of the mock articles/ : /returned no articles/);
-    assert.ok(!result.action);
+    assert.match(result.detail, scenario === 'no_article' ? /No approved help article covers/ : /returned no articles/);
+    assert.equal(result.nextStep, 'Route this ticket to manual support review.');
     assert.ok(result.evidence.every(e => e.kind !== 'Mock help article'));
   }
 });
@@ -94,6 +95,6 @@ test('a matching article whose step was already tried is not recommended again',
   assert.equal(calls, 0);
   assert.equal(result.status, 'manual');
   assert.equal(result.reason, 'steps_tried');
-  assert.equal(result.action, undefined);
+  assert.equal(result.nextStep, 'Route this ticket to manual support review.');
   assert.match(result.evidence[0].text, /Checked the connector’s connection status/);
 });

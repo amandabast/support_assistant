@@ -1,15 +1,25 @@
-const { syntheticTicket, deployment, articles } = require('./evidence.cjs');
-
 const { readLog } = require('./fixtures/source-files.cjs');
 
+const deployment = {
+  id: 'deployment',
+  kind: 'Mock deployment record',
+  label: 'Same connector',
+  text: 'The deployment record reports connector version 2.5.0.',
+  version: '2.5.0'
+};
+const articles = [
+  { id: 'kb-restart', kind: 'Mock help article', label: 'Restart the sync', versionLine: null, actionId: 'restart', action: 'Restart the sync.' },
+  { id: 'kb-24', kind: 'Mock help article', label: 'Check the connection (2.4.x)', versionLine: '2.4', actionId: 'check-connection', action: 'Follow the connector 2.4 guide to check the connection status. After recovery, verify that the sales dashboard refreshed.' }
+];
+
 const cases = [
-  { id: 'verified', key: 'SUP-104', label: 'Verified version', expected: 'Recommend the approved next step' },
-  { id: 'no_article', key: 'SUP-105', label: 'No compatible article', expected: 'Stop and route to manual review' },
-  { id: 'missing', key: 'SUP-106', label: 'Version missing', expected: 'Ask for the installed version' },
-  { id: 'verified_patch', key: 'SUP-107', label: 'Compatible patch release', expected: 'Recommend the same 2.4.x guidance' },
-  { id: 'conflict', key: 'SUP-108', label: 'Conflicting version evidence', expected: 'Ask for the installed version' },
-  { id: 'empty_kb', key: 'SUP-109', label: 'Empty help search', expected: 'Stop and route to manual review' },
-  { id: 'already_tried', key: 'SUP-110', label: 'Approved step already tried', expected: 'Avoid repeating the same step' }
+  { id: 'verified', key: 'SUP-104', label: 'Verified version' },
+  { id: 'no_article', key: 'SUP-105', label: 'No compatible article' },
+  { id: 'missing', key: 'SUP-106', label: 'Version missing' },
+  { id: 'verified_patch', key: 'SUP-107', label: 'Compatible patch release' },
+  { id: 'conflict', key: 'SUP-108', label: 'Conflicting version evidence' },
+  { id: 'empty_kb', key: 'SUP-109', label: 'Empty help search' },
+  { id: 'already_tried', key: 'SUP-110', label: 'Approved step already tried' }
 ].map(c => ({
   ...c,
   title: 'Overnight sync failed; sales dashboard is out of date',
@@ -24,7 +34,8 @@ const cases = [
 
 function workflowInput(c) {
   return {
-    ticket: { ...syntheticTicket, text: [c.report, ...c.previousAttempts].join(' ') },
+    ticket: { id: 'ticket', kind: 'Mock ticket', label: 'Failed overnight sync',
+      text: [c.report, ...c.previousAttempts].join(' ') },
     log: c.log,
     additionalEvidence: c.additionalEvidence,
     attemptedActions: c.attemptedActions,
@@ -32,4 +43,4 @@ function workflowInput(c) {
   };
 }
 
-module.exports = { cases, workflowInput };
+module.exports = { articles, cases, workflowInput };

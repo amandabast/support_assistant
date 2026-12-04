@@ -5,7 +5,6 @@ const picker = byId('case-select');
 const suggest = byId('suggest');
 const result = byId('result');
 const caseMap = new Map();
-let runSerial = 0;
 let activeRequest;
 
 function node(tag, value, className) {
@@ -20,7 +19,6 @@ function message(text) {
 }
 
 function showTicket() {
-  runSerial++;
   activeRequest?.abort();
   activeRequest = null;
   const c = caseMap.get(picker.value);
@@ -54,20 +52,18 @@ function showResult(data) {
     node('span', data.mode, 'result-label' + (stop ? ' stop' : '')),
     node('h2', data.label)
   ];
-  if (data.nextStep) {
-    const next = node('section', null, 'next-step');
-    next.append(node('h3', 'Next step'), node('p', data.nextStep, 'action'));
-    parts.push(next);
-  }
-  if (data.gap) {
+  const next = node('section', null, 'next-step');
+  next.append(node('h3', 'Next step'), node('p', data.nextStep, 'action'));
+  parts.push(next);
+  if (stop) {
     const gap = node('section', null, 'gap');
-    gap.append(node('h3', 'What’s missing or unresolved'), node('p', data.gap));
+    gap.append(node('h3', 'What’s missing or unresolved'), node('p', data.detail));
     parts.push(gap);
-  } else if (data.detail) {
+  } else {
     parts.push(node('h3', 'Why this applies', 'result-subhead'), node('p', data.detail, 'detail'));
   }
 
-  if (data.evidence?.length) {
+  if (data.evidence.length) {
     const list = node('ul', null, 'evidence');
     for (const source of data.evidence) {
       const li = node('li');
@@ -105,7 +101,6 @@ picker.addEventListener('change', showTicket);
 suggest.addEventListener('click', async () => {
   if (suggest.disabled) return;
   const caseId = picker.value;
-  const run = ++runSerial;
   const controller = new AbortController();
   activeRequest = controller;
   suggest.disabled = true;
@@ -121,11 +116,11 @@ suggest.addEventListener('click', async () => {
     });
     if (!response.ok) throw new Error('Request failed');
     const data = await response.json();
-    if (run === runSerial) showResult(data);
+    if (activeRequest === controller) showResult(data);
   } catch {
-    if (run === runSerial) message('The demo could not return a result. Check the local server and try again.');
+    if (activeRequest === controller) message('The demo could not return a result. Check the local server and try again.');
   } finally {
-    if (run === runSerial) {
+    if (activeRequest === controller) {
       result.setAttribute('aria-busy', 'false');
       suggest.disabled = false;
       activeRequest = null;
