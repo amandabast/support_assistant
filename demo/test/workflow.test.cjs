@@ -31,6 +31,7 @@ test('preserves the agent order and copy, resolving only the cited source', asyn
   ]);
   assert.equal(result.blocks[3].text, 'Connector 2.4 guide');
   assert.match(result.blocks[3].sourceText, /How to troubleshoot/);
+  assert.deepEqual(result.blocks[4], { type: 'link', text: 'Check the connection (2.4.x)', href: '/help/kb-24', newTab: true });
 });
 
 test('cases without an eligible article still receive agent-written guidance', async () => {
@@ -93,4 +94,31 @@ test('rejects unsupported references, ineligible sources and empty guidance', as
   ]) {
     await assert.rejects(runWorkflow(inputFor(id), async () => ({ blocks })), /valid sourced recommendation/);
   }
+});
+
+test('the recommendation links to the selected KB page from the ticket endpoint', async t => {
+  const { createDemoServer } = require('../server.cjs');
+  const { once } = require('node:events');
+  const server = createDemoServer({ generateNote: async () => ({ blocks: [
+    block('paragraph', 'Check where row processing timed out.'),
+    block('link', 'Model-provided label', 'kb-24-timeout')
+  ] }) });
+  server.listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const result = await fetch(origin + '/api/suggest', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ caseId: 'processing_timeout' })
+  });
+  assert.equal(result.status, 200);
+  const { blocks } = await result.json();
+  const title = 'Check where row processing timed out (2.4.x)';
+  assert.deepEqual(blocks.filter(b => b.type === 'link'), [
+    { type: 'link', text: title, href: '/help/kb-24-timeout', newTab: true }
+  ]);
+  const article = await fetch(origin + blocks[1].href);
+  assert.equal(article.status, 200);
+  assert.ok((await article.text()).includes(title));
 });

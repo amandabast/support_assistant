@@ -34,11 +34,18 @@ async function runWorkflow(input, generateNote) {
   if (citedArticles.length > 1 || candidates.filter(ticket => references.has(ticket.id)).length > 2) {
     throw invalidResponse();
   }
-  for (const { id } of citedArticles) sources.set(id, { text: readArticle(id) });
+  for (const { id, label } of citedArticles) {
+    sources.set(id, { label, text: readArticle(id), href: '/help/' + encodeURIComponent(id), newTab: true });
+  }
 
   const output = blocks.map(block => resolveBlock(block, sources));
   if (!output.some(block => ['paragraph', 'ordered_list', 'bullet_list'].includes(block.type)) || !references.size) {
     throw invalidResponse();
+  }
+  // Keep the chosen article clickable even if the model only cited its ID.
+  const article = citedArticles[0];
+  if (article && !blocks.some(block => block.type === 'link' && block.source_id === article.id)) {
+    output.push(resolveBlock({ type: 'link', text: article.label, source_id: article.id }, sources));
   }
   return { blocks: output };
 }
@@ -59,7 +66,7 @@ function resolveBlock(block, sources) {
     return { type, items };
   }
   if (typeof text !== 'string' || !text.trim() || text.length > 3000) throw invalidResponse();
-  if (type === 'link' && source?.href) return { type, text, href: source.href, newTab: source.newTab };
+  if (type === 'link' && source?.href) return { type, text: source.label ?? text, href: source.href, newTab: source.newTab };
   if (type === 'source' && source?.text) return { type, text, sourceText: source.text };
   if (type === 'heading' || type === 'paragraph') return { type, text };
   throw invalidResponse();

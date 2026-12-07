@@ -42,7 +42,7 @@ Return a `blocks` array containing the complete response in display order. Each 
 
 - `heading` and `paragraph` display `text`. Use an empty `items` array. Set `source_id` to the supporting evidence ID or `null`.
 - `ordered_list` and `bullet_list` display the strings in `items`. Use empty `text`. Set `source_id` to the supporting evidence ID or `null`.
-- `link` displays `text` as a link to the failed-run log (`log`) or a completed ticket. Set `source_id` to the exact ID and leave `items` empty. The application supplies the destination.
+- `link` displays `text` as a link to the failed-run log (`log`), an eligible KB article, or a completed ticket. Set `source_id` to the exact ID and leave `items` empty. The application supplies the destination.
 - `source` displays original evidence in an expandable section under the label in `text`. Set `source_id` to an exact input evidence, article, or completed ticket ID and leave `items` empty.
 
 Use these sections in order:
@@ -62,7 +62,8 @@ Use these sections in order:
 
 4. **Sources**
    - Include a visible link to the failed-run log when available.
-   - Use a `source` block for the selected applicable article and for any cited completed ticket with recorded resolution notes. Add a separate `link` block for each cited completed ticket so the technician can open it.
+   - When you use an applicable KB article, include a visible `link` block with the exact article title in `text` and the article's exact ID in `source_id`. A quoted title or an expandable excerpt alone is not a citation. You may also include a `source` block for the article text.
+   - For each cited completed ticket, include a separate `link` block and use a `source` block for its recorded resolution notes when available.
    - Cite only the applicable article, up to two genuinely relevant completed tickets, or current case evidence. Use clear source labels.
 
 Include at least one exact `source_id` for evidence supporting the actions. Prefer a visible `link` or `source` so the technician can verify it. Do not invent evidence, source IDs, or destinations.
