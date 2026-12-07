@@ -41,28 +41,47 @@ function showResult(data) {
   result.replaceChildren(...data.blocks.map(renderBlock));
 }
 
+function linkNode({ text, href, newTab }) {
+  const link = node('a', text);
+  link.href = href;
+  if (newTab) {
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.setAttribute('aria-label', text + ' (opens in a new tab or window)');
+  }
+  return link;
+}
+
+function recommendationText(tag, text, inlineLinks) {
+  if (!inlineLinks?.length) return node(tag, text);
+  const linksByText = new Map(inlineLinks.map(link => [link.text, link]));
+  const patterns = inlineLinks.map(({ text: label, href }) => {
+    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return href.startsWith('/tickets/') ? `\\b${escaped}\\b` : escaped;
+  });
+  const element = node(tag);
+  for (const [index, part] of text.split(new RegExp('(' + patterns.join('|') + ')')).entries()) {
+    element.append(index % 2 ? linkNode(linksByText.get(part)) : part);
+  }
+  return element;
+}
+
 function renderBlock(block) {
-  if (block.type === 'heading') return node('h2', block.text);
-  if (block.type === 'paragraph') return node('p', block.text);
+  if (block.type === 'heading') return recommendationText('h2', block.text, block.inlineLinks);
+  if (block.type === 'paragraph') return recommendationText('p', block.text, block.inlineLinks);
   if (block.type === 'ordered_list' || block.type === 'bullet_list') {
     const list = node(block.type === 'ordered_list' ? 'ol' : 'ul', null, 'compact');
-    list.append(...block.items.map(item => node('li', item)));
+    list.append(...block.items.map(item => recommendationText('li', item, block.inlineLinks)));
     return list;
   }
   if (block.type === 'link') {
-    const link = node('a', block.text);
-    link.href = block.href;
-    if (block.newTab) {
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.setAttribute('aria-label', block.text + ' (opens in a new tab or window)');
-    }
     const line = node('p');
-    line.append(link);
+    line.append(linkNode(block));
     return line;
   }
   const source = node('details');
-  source.append(node('summary', block.text), node('pre', block.sourceText));
+  source.append(recommendationText('summary', block.text, block.inlineLinks),
+    recommendationText('pre', block.sourceText, block.inlineLinks));
   return source;
 }
 

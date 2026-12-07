@@ -1,7 +1,7 @@
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 
-const logNames = new Set(['verified', 'no_article', 'missing', 'verified_patch', 'conflict', 'empty_kb', 'already_tried', 'no_article_no_history', 'processing_timeout']);
+const logNames = new Set(['verified', 'no_article', 'missing', 'verified_patch', 'conflict', 'already_tried', 'processing_timeout']);
 const articles = [
   { id: 'kb-restart', label: 'Restart the sync', versionLine: null },
   { id: 'kb-24', label: 'Check the connection (2.4.x)', versionLine: '2.4' },

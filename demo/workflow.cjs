@@ -30,8 +30,21 @@ async function runWorkflow(input, generateNote) {
     sources.set(id, { label, text: readArticle(id), href: '/help/' + encodeURIComponent(id), newTab: true });
   }
 
-  const output = blocks.map(block => resolveBlock(block, sources));
-  if (!references.size || !output.some(block => ['paragraph', 'ordered_list', 'bullet_list'].includes(block.type))) {
+  const articleLinks = citedArticles.map(({ id, label }) => ({ text: label, href: sources.get(id).href, newTab: true }));
+  const ticketLinks = new Map(candidates.map(({ id }) => [id, { text: id, href: sources.get(id).href, newTab: true }]));
+  const output = blocks.map(block => {
+    const resolved = resolveBlock(block, sources);
+    if (resolved.type === 'link') return resolved;
+    const text = resolved.items ?? [resolved.text, resolved.sourceText ?? ''];
+    const inlineLinks = resolved.type === 'source' ? [] : articleLinks.filter(link => text.some(part => part.includes(link.text)));
+    const ticketIds = new Set(text.flatMap(part => part.match(/\bHIST-\d+\b/g) ?? []));
+    for (const id of ticketIds) {
+      if (ticketLinks.has(id)) inlineLinks.push(ticketLinks.get(id));
+    }
+    return inlineLinks.length ? { ...resolved, inlineLinks } : resolved;
+  });
+  const hasSource = references.size || output.some(block => block.inlineLinks?.length);
+  if (!hasSource || !output.some(block => ['paragraph', 'ordered_list', 'bullet_list'].includes(block.type))) {
     throw invalidResponse();
   }
   // Keep cited articles clickable even if the model only used their IDs.

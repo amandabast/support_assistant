@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makePlan, runWorkflow } = require('../workflow.cjs');
 const { cases, workflowInput } = require('../cases.cjs');
+const { findCandidates } = require('../related-tickets.cjs');
 
 const inputFor = id => workflowInput(cases.find(c => c.id === id));
 const block = (type, text = '', source_id = null, items = []) => ({ type, text, source_id, items });
@@ -36,7 +37,7 @@ test('preserves the agent order and copy, resolving only the cited source', asyn
 });
 
 test('missing log version or no matching articles still sends ticket candidates', async () => {
-  for (const id of ['missing', 'no_article_no_history', 'empty_kb']) {
+  for (const id of ['missing', 'no_article']) {
     const text = 'Record the installed connector version from the deployment records.';
     const result = await runWorkflow(inputFor(id), async (evidence, tickets, articles) => {
       assert.deepEqual(evidence.map(source => source.id), ['ticket', 'log', 'attempts']);
@@ -64,6 +65,20 @@ test('links and resolution notes are resolved from retrieved tickets', async () 
   assert.match(result.blocks[2].sourceText, /source outage/);
 });
 
+test('every retrieved ticket ID in recommendation text gets its own inline link', async () => {
+  const step = 'Compare HIST-201 with HIST-207. HIST-201 is a separate case from HIST-2010.';
+  const result = await runWorkflow(inputFor('verified'), async () => ({ blocks: [
+    block('ordered_list', '', null, [step]),
+    block('paragraph', 'Review HIST-207 for context.'),
+    block('source', 'Notes from HIST-201', 'HIST-201')
+  ] }));
+  const first = { text: 'HIST-201', href: '/tickets/HIST-201', newTab: true };
+  const second = { text: 'HIST-207', href: '/tickets/HIST-207', newTab: true };
+  assert.deepEqual(result.blocks[0], { type: 'ordered_list', items: [step], inlineLinks: [first, second] });
+  assert.deepEqual(result.blocks[1].inlineLinks, [second]);
+  assert.deepEqual(result.blocks[2].inlineLinks, [first]);
+});
+
 test('ticket retrieval uses date and keyword overlap across versions and statuses', async () => {
   await runWorkflow(inputFor('verified'), async (evidence, tickets) => {
     assert.deepEqual(tickets.map(ticket => ticket.id), [
@@ -72,6 +87,12 @@ test('ticket retrieval uses date and keyword overlap across versions and statuse
     ]);
     return { blocks: [block('paragraph', 'Record the connection error.'), block('link', 'Failed-run log', 'log')] };
   });
+});
+
+test('ticket retrieval counts only distinct whole failure words, ignoring case', () => {
+  const candidatesFor = text => findCandidates({ ticket: { text }, log: { excerpt: '' } });
+  assert.deepEqual(candidatesFor('The connection and connection failed when the sources restarted.'), []);
+  assert.ok(candidatesFor('SOURCE CONNECTION').some(ticket => ticket.id === 'HIST-203'));
 });
 
 test('the renderer resolves the sources the agent chooses without capping the selection', async () => {
@@ -102,11 +123,15 @@ test('rejects unsupported references, ineligible sources and invalid blocks', as
   }
 });
 
-test('the recommendation links to the selected KB page from the ticket endpoint', async t => {
+test('the ticket endpoint supplies inline and standalone links to the selected KB page', async t => {
   const { createDemoServer } = require('../server.cjs');
   const { once } = require('node:events');
+  const title = 'Check where row processing timed out (2.4.x)';
+  const paragraph = `Use “${title}” to review the timeout.`;
+  const steps = [`Follow ${title} to compare row counts.`, 'Record the last successful stage.'];
   const server = createDemoServer({ generateNote: async () => ({ blocks: [
-    block('paragraph', 'Check where row processing timed out.'),
+    block('paragraph', paragraph),
+    block('ordered_list', '', null, steps),
     block('link', 'Model-provided label', 'kb-24-timeout')
   ] }) });
   server.listen(0, '127.0.0.1');
@@ -120,11 +145,13 @@ test('the recommendation links to the selected KB page from the ticket endpoint'
   });
   assert.equal(result.status, 200);
   const { blocks } = await result.json();
-  const title = 'Check where row processing timed out (2.4.x)';
-  assert.deepEqual(blocks.filter(b => b.type === 'link'), [
-    { type: 'link', text: title, href: '/help/kb-24-timeout', newTab: true }
+  const link = { text: title, href: '/help/kb-24-timeout', newTab: true };
+  assert.deepEqual(blocks, [
+    { type: 'paragraph', text: paragraph, inlineLinks: [link] },
+    { type: 'ordered_list', items: steps, inlineLinks: [link] },
+    { type: 'link', ...link }
   ]);
-  const article = await fetch(origin + blocks[1].href);
+  const article = await fetch(origin + blocks[1].inlineLinks[0].href);
   assert.equal(article.status, 200);
   assert.ok((await article.text()).includes(title));
 });

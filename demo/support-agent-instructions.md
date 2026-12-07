@@ -52,6 +52,8 @@ Return a `blocks` array containing the complete response in display order. Each 
 - `link` displays `text` as a link to the failed-run log (`log`), an eligible KB article, or a completed ticket. Set `source_id` to the exact ID and leave `items` empty. The application supplies the destination.
 - `source` displays original evidence in an expandable section under the label in `text`. Set `source_id` to an exact input evidence, article, or completed ticket ID and leave `items` empty.
 
+Use the exact title from the article tool every time you name a KB article. Use the exact ticket ID every time you refer to a historical ticket, including when you name several tickets in one sentence. The application links each title and ticket ID in the surrounding text. Add a separate `link` block under Sources for each article or ticket you cite, using its exact `source_id`. Leave Markdown links and URLs out of the text.
+
 Use these sections in order:
 
 1. **Suggested next steps**
@@ -70,7 +72,7 @@ Use these sections in order:
 4. **Sources**
    - Include a visible link to the failed-run log when available.
    - When you use an applicable KB article, include a visible `link` block with the exact article title in `text` and the article's exact ID in `source_id`.
-   - Use a `source` block for applicable articles and for any cited ticket with recorded resolution notes. Add a separate `link` block for each cited ticket so the technician can open it.
+   - Use a `source` block for applicable articles and for any cited ticket with recorded resolution notes.
    - Cite only sources that support the advice. Use clear source labels.
 
 Include at least one exact `source_id` for evidence supporting the actions. Prefer a visible `link` or `source` so the technician can verify it. Do not invent evidence, source IDs, or destinations.

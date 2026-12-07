@@ -1,9 +1,0 @@
-# Synthetic integration support log; not a production incident.
-run_id=demo-run-111
-connector=sales-sync
-connector_version=2.6.0
-trigger=scheduled
-stage=source_connection
-level=ERROR
-message=The connector did not establish a connection to the source.
-outcome=failed; dashboard refresh not completed

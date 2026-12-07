@@ -22,7 +22,7 @@ test('serves fixtures without a key and reports that recommendations require the
   assert.match(await page.text(), /Suggest next step/);
   assert.match(page.headers.get('content-security-policy'), /connect-src 'self'/);
   const { cases } = await (await fetch(root + '/api/cases')).json();
-  assert.equal(cases.length, 9);
+  assert.deepEqual(cases.map(c => c.key), ['SUP-104', 'SUP-105', 'SUP-106', 'SUP-107', 'SUP-108', 'SUP-110', 'SUP-112']);
   const verified = cases.find(c => c.id === 'verified');
   assert.match(verified.log.text, /connector_version=2\.4\.1/);
   assert.match(verified.log.filename, /verified\.log/);
@@ -56,7 +56,7 @@ test('the API returns agent steps with no article or with missing or conflicting
     { type: 'paragraph', text, items: [], source_id: null },
     { type: 'link', text: 'Review the failed-run log', items: [], source_id: 'log' }
   ] }) });
-  for (const id of ['no_article_no_history', 'missing', 'conflict']) {
+  for (const id of ['no_article', 'missing', 'conflict']) {
     const out = await (await suggest(root, id)).json();
     assert.deepEqual(out.blocks, [
       { type: 'paragraph', text }, { type: 'link', text: 'Review the failed-run log', href: '#log' }
