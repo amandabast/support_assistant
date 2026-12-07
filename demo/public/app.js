@@ -29,13 +29,7 @@ function showTicket() {
   byId('ticket-key').textContent = c.key;
   byId('ticket-title').textContent = c.title;
   byId('report').textContent = c.report;
-  const logVersion = c.log.version;
-  const conflictingSource = c.additionalEvidence.find(source => source.version && source.version !== logVersion);
-  let versionText = logVersion || 'Not recorded in the log';
-  if (logVersion && conflictingSource) {
-    versionText = `Conflict (${logVersion} in the log, ${conflictingSource.version} in the deployment record)`;
-  }
-  byId('connector-version').textContent = versionText;
+  byId('connector-version').textContent = c.log.version || 'Not recorded in the log';
   byId('attempts').replaceChildren(...c.previousAttempts.map(text => node('li', text)));
   byId('log-source').textContent = c.log.filename;
   byId('log').textContent = c.log.text;

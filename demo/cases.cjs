@@ -16,28 +16,25 @@ const cases = [
   { id: 'conflict', key: 'SUP-108', label: 'Conflicting version evidence' },
   { id: 'empty_kb', key: 'SUP-109', label: 'Empty help search' },
   { id: 'already_tried', key: 'SUP-110', label: 'Approved step already tried' },
-  { id: 'no_article_no_history', key: 'SUP-111', label: 'No article or prior resolution' },
+  { id: 'no_article_no_history', key: 'SUP-111', label: 'No same-version article or history' },
   { id: 'processing_timeout', key: 'SUP-112', label: 'Same version, different failure' }
 ].map(c => ({
   ...c,
   title: 'Overnight sync failed; sales dashboard is out of date',
   report: 'Our overnight sync failed and the sales dashboard hasn’t refreshed. We tried restarting the sync, but it still failed.',
   previousAttempts: ['Restarted the sync; the failure persisted.',
-    ...(c.id === 'already_tried' ? ['Checked the connector’s connection status.'] : [])],
-  attemptedActions: c.id === 'already_tried' ? ['restart', 'check-connection'] : ['restart'],
+    ...(c.id === 'already_tried' ? ['Ran the connector connection status check on the affected instance. It still reported a failed connection.'] : [])],
   log: readLog(c.id),
-  additionalEvidence: c.id === 'conflict' ? [deployment] : [],
-  catalog: c.id === 'empty_kb' ? [] : articles
+  additionalEvidence: c.id === 'conflict' ? [deployment] : []
 }));
 
 function workflowInput(c) {
   return {
-    ticket: { id: 'ticket', kind: 'Ticket', label: 'Failed overnight sync',
-      text: [c.report, ...c.previousAttempts].join(' ') },
+    ticket: { id: 'ticket', kind: 'Ticket', label: 'Failed overnight sync', text: c.report },
     log: c.log,
+    previousAttempts: c.previousAttempts,
     additionalEvidence: c.additionalEvidence,
-    attemptedActions: c.attemptedActions,
-    catalog: c.catalog
+    catalog: articles
   };
 }
 

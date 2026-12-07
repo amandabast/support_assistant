@@ -9,11 +9,7 @@
       "completedOn": "2026-12-02",
       "summary": "The run could not establish a connection to the source before processing started. A restart did not help. A later run completed and the technician verified the dashboard refreshed.",
       "failureStage": "source_connection",
-      "resolution": "The technician inspected the connector event log and confirmed the connection failed before any records were processed. A later run recovered. The cause was not confirmed.",
-      "reviewCheck": {
-        "actionId": "review-connection-events",
-        "text": "Check the connector event log for the connection result before changing any settings."
-      }
+      "resolution": "The technician inspected the connector event log and confirmed the connection failed before any records were processed. A later run recovered. The cause was not confirmed."
     },
     {
       "id": "HIST-202",
@@ -31,11 +27,7 @@
       "completedOn": "2026-11-29",
       "summary": "The run could not establish a connection to the source and restarting did not help. Support recorded the incident after service recovered. No approved troubleshooting steps were published.",
       "failureStage": "source_connection",
-      "resolution": "The technician compared the failed run with the connector status history and found a source outage at the same time. The next run succeeded after the source recovered; no connector settings were changed.",
-      "reviewCheck": {
-        "actionId": "check-source-status",
-        "text": "Check whether the source service reported an outage at the time of the failed run."
-      }
+      "resolution": "The technician compared the failed run with the connector status history and found a source outage at the same time. The next run succeeded after the source recovered; no connector settings were changed."
     },
     {
       "id": "HIST-204",
@@ -51,6 +43,7 @@
       "version": "2.4.1",
       "status": "In progress",
       "completedOn": null,
+      "updatedOn": "2026-12-03",
       "summary": "The run could not establish a connection to the source. The ticket is not completed."
     },
     {

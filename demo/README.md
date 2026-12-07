@@ -25,26 +25,26 @@ The .env file is ignored by Git and not served by the app. Restart after editing
 ## Synthetic data sources
 
 - [Failed-run logs](fixtures/logs/) are separate text files. The demo reads the version from the actual log field, and the ticket shows the full log.
-- [Troubleshooting articles](fixtures/kb/) are local demo equivalents of the sandbox knowledge base. Open the [help library](http://127.0.0.1:3000/help) for the manual workflow. The SDK tool reads the articles passed through version and attempted-step filters. The agent can include its chosen article as an expandable reference.
+- [Troubleshooting articles](fixtures/kb/) are local demo equivalents of the sandbox knowledge base. Open the [help library](http://127.0.0.1:3000/help) for the manual workflow. The SDK tool reads articles matched to the failed-run log's connector version. The agent uses the ticket notes to decide whether an action was already tried.
 - The search results deliberately have no article tagged for 2.5.x. General restart guidance is not a match. All source reads are local.
-- [Completed support tickets](fixtures/completed-tickets.json) include 15 completed issues and one open comparison record, with a fixed demo date of December 4, 2026. Code limits candidates to the last 30 days, an exact connector version, and at least two shared failure keywords. The agent compares up to eight candidates and selects up to two meaningful matches. If a prior resolution is the best source, the agent writes a read-only historical check and cites the ticket.
+- [Support tickets](fixtures/completed-tickets.json) include 15 completed issues and one open comparison record, with a fixed demo date of December 4, 2026. The retrieval code returns tickets dated within 30 days that share at least two failure keywords. It uses the last update when recorded and otherwise uses the completion date. The agent judges comparability across versions and statuses. If a prior resolution supports a diagnostic, the agent writes the check and cites the ticket.
 
 ## Recording guide
 
 Start with: “This is a simulated ticketing workspace. The technician gets one next step, the evidence for it, and a clear explanation when the evidence isn’t enough.”
 
-1. **SUP-104: Show contextual article choice.** Click **Suggest next step**. Point to the ticket’s failed restart and the log’s failed source connection. Expand the cited connection article and compare its instructions with the agent’s response. Then try **SUP-112**, which uses the same connector version and fails during row processing.
+1. **SUP-104: Show contextual article choice.** Click **Suggest next step**. Point to the ticket’s failed restart and the log’s failed source connection. Open the cited connection guide from its link and compare its instructions with the agent’s response. Then try **SUP-112**, which uses the same connector version and fails during row processing.
 2. **SUP-105: No article, but a useful prior resolution.** The log verifies **2.5.0** and the help search has no approved article for it. Open **HIST-203** in a new tab or window to see how the previous technician correlated the failed run with a source outage. The panel surfaces a read-only check to consider, not a verified diagnosis or approved fix. **SUP-109** also has a historical lead, and its help search returned no articles.
 3. **SUP-112 (same version, different failure):** The connection succeeds on **2.4.1**, then row processing times out. Expect the processing-timeout article, not the connection article.
-4. **SUP-111 (no article or usable prior case):** The version is **2.6.0**. The agent recommends a diagnostic grounded in the incident and failed-run log. **SUP-106** shows how the agent includes confirming the installed version when the log omits it.
+4. **SUP-110 (connection check already tried):** The version filter still returns the 2.4 guides. The agent reads the prior attempt in the ticket and recommends an untried diagnostic. **SUP-106** shows how the agent includes confirming the installed version when the log omits it.
 
-For the architecture beat, open the [Markdown instructions](support-agent-instructions.md) and point to **Constraints** and **Output Template**. The server checks which articles are eligible. The agent writes steps using the article, prior resolution, or current case evidence.
+For the architecture beat, open the [Markdown instructions](support-agent-instructions.md) and point to **Constraints** and **Output Template**. The server matches articles to the log version. The agent judges whether an article applies and writes steps using the article, prior resolution, or current case evidence.
 
 Close with: “The technician stays in the ticket and makes the decision. The assistant doesn’t change the ticket or send a reply.”
 
 ## Implementation
 
-`workflow.cjs` checks the connector version, filters incompatible articles and already-tried actions, and narrows the prior-ticket search. `agent.mjs` reads the [Markdown instructions](support-agent-instructions.md) and gives the model a read-only tool to retrieve eligible articles. The agent chooses the wording, order, and format of the response blocks. The server validates references and resolves them to local ticket links or original source text. Recommendations require an API key.
+The application filters articles by the failed-run log's connector version and retrieves tickets by date and keyword overlap. `agent.mjs` reads the [Markdown instructions](support-agent-instructions.md) and gives the agent a read-only article tool. The agent decides relevance, interprets prior attempts and disputed versions, and writes the response. The server validates renderable blocks and resolves references to local links or original source text. Recommendations require an API key.
 
 To revise the demo prompt, edit `demo/support-agent-instructions.md` and restart the server. It is the full SDK prompt and is loaded server-side.
 

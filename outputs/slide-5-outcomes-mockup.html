@@ -1,0 +1,72 @@
+<section id="support-outcomes-slide" aria-labelledby="support-outcomes-title">
+  <style>
+    #support-outcomes-slide {
+      box-sizing: border-box;
+      min-height: min(56.25vw, 36rem);
+      display: grid;
+      align-content: center;
+      gap: calc(var(--font-size-base) * 1.5);
+      padding: calc(var(--font-size-base) * 2.5) 6%;
+      color: var(--foreground);
+    }
+    #support-outcomes-slide h1 { max-width: 27ch; text-wrap: balance; }
+    #support-outcomes-slide .outcome-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--font-size-base);
+    }
+    #support-outcomes-slide .outcome-copy,
+    #support-outcomes-slide .pilot-copy {
+      display: grid;
+      align-content: start;
+      gap: calc(var(--font-size-base) * 0.45);
+    }
+    #support-outcomes-slide .capacity {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      align-items: baseline;
+      gap: calc(var(--font-size-base) * 0.85);
+      padding-block-start: calc(var(--font-size-base) * 0.85);
+      border-block-start: 1px solid var(--border);
+    }
+    #support-outcomes-slide strong { font-weight: 500; }
+    @media (max-width: 550px) {
+      #support-outcomes-slide { padding: 1.25rem 0; }
+      #support-outcomes-slide .outcome-row { grid-template-columns: 1fr; }
+      #support-outcomes-slide .capacity { grid-template-columns: 1fr; gap: 0.35rem; }
+    }
+  </style>
+
+  <h1 id="support-outcomes-title">Faster recovery, more first-contact resolutions, fewer reopens</h1>
+
+  <div class="outcome-row">
+    <section class="card" aria-labelledby="support-recovery">
+      <div class="outcome-copy">
+        <h3 id="support-recovery">Faster recovery</h3>
+        <p>Median time from the reported failure to a verified successful sync and dashboard refresh.</p>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="support-first-contact">
+      <div class="outcome-copy">
+        <h3 id="support-first-contact">First-contact resolution</h3>
+        <p>Share of eligible tickets resolved on the first support interaction.</p>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="support-reopens">
+      <div class="outcome-copy">
+        <h3 id="support-reopens">Fewer reopens</h3>
+        <p>Share of resolved tickets reopened within seven days.</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="pilot-copy" aria-labelledby="support-pilot">
+    <h2 id="support-pilot">What we’ll test first</h2>
+    <p><strong>Does the assistant get technicians to a reviewed next step faster?</strong> Compare similar cases with and without the assistant, then track whether the three customer outcomes improve.</p>
+  </section>
+
+  <section class="capacity" aria-labelledby="support-capacity">
+    <h3 id="support-capacity">Capacity estimate</h3>
+    <p class="text-small">At 120 assisted tickets per month and five minutes saved per use, the team gets <strong>an estimated 10 technician hours back per month</strong>.</p>
+  </section>
+</section>

@@ -1,0 +1,63 @@
+<section id="sup-104-slide" aria-labelledby="sup-104-title">
+  <style>
+    #sup-104-slide {
+      box-sizing: border-box;
+      min-height: min(56.25vw, 36rem);
+      color: var(--foreground);
+      display: grid;
+      align-content: center;
+      gap: calc(var(--font-size-base) * 2.25);
+      padding: calc(var(--font-size-base) * 2.75) 6%;
+    }
+    #sup-104-slide .workflows {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: calc(var(--font-size-base) * 2.25);
+    }
+    #sup-104-slide .workflow {
+      border-block-start: 2px solid var(--border);
+      padding-block-start: calc(var(--font-size-base) * 1.1);
+      display: grid;
+      align-content: start;
+      gap: calc(var(--font-size-base) * 0.65);
+    }
+    #sup-104-slide .workflow.assisted {
+      border-block-start-color: var(--primary);
+    }
+    #sup-104-slide .why {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: calc(var(--font-size-base) * 0.85);
+      align-items: baseline;
+      border-block-start: 1px solid var(--border);
+      padding-block-start: calc(var(--font-size-base) * 1.1);
+    }
+    #sup-104-slide strong { font-weight: 500; }
+    @media (max-width: 450px) {
+      #sup-104-slide { padding: 1.25rem 0; gap: 1.35rem; }
+      #sup-104-slide .workflows { gap: 1rem; }
+      #sup-104-slide .why { grid-template-columns: 1fr; gap: 0.35rem; }
+    }
+    @media (max-width: 360px) {
+      #sup-104-slide .workflows { grid-template-columns: 1fr; }
+    }
+  </style>
+
+  <h1 id="sup-104-title">SUP-104 before and after</h1>
+
+  <div class="workflows">
+    <section class="workflow" aria-labelledby="sup-104-before">
+      <h2 id="sup-104-before">Before · SUP-104</h2>
+      <p>Read the ticket and log, search Help, and work out which 2.4.x guide applies.</p>
+    </section>
+    <section class="workflow assisted" aria-labelledby="sup-104-after">
+      <h2 id="sup-104-after">After · SUP-104</h2>
+      <p>Click <strong>Suggest next step</strong>, review the recommended connection check and its cited guide, then decide what to do.</p>
+    </section>
+  </div>
+
+  <section class="why" aria-labelledby="sup-104-why">
+    <h3 id="sup-104-why">Why OpenAI</h3>
+    <p>Tool calling lets the agent read eligible guides. Structured Outputs let the app render steps and sources directly in the ticket.</p>
+  </section>
+</section>

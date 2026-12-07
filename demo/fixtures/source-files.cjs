@@ -3,10 +3,10 @@ const { join } = require('node:path');
 
 const logNames = new Set(['verified', 'no_article', 'missing', 'verified_patch', 'conflict', 'empty_kb', 'already_tried', 'no_article_no_history', 'processing_timeout']);
 const articles = [
-  { id: 'kb-restart', label: 'Restart the sync', versionLine: null, actionId: 'restart' },
-  { id: 'kb-24', label: 'Check the connection (2.4.x)', versionLine: '2.4', actionId: 'check-connection' },
-  { id: 'kb-24-timeout', label: 'Check where row processing timed out (2.4.x)', versionLine: '2.4', actionId: 'inspect-processing-progress' },
-  { id: 'kb-24-refresh', label: 'Check the dashboard refresh after a successful sync (2.4.x)', versionLine: '2.4', actionId: 'inspect-refresh-time' }
+  { id: 'kb-restart', label: 'Restart the sync', versionLine: null },
+  { id: 'kb-24', label: 'Check the connection (2.4.x)', versionLine: '2.4' },
+  { id: 'kb-24-timeout', label: 'Check where row processing timed out (2.4.x)', versionLine: '2.4' },
+  { id: 'kb-24-refresh', label: 'Check the dashboard refresh after a successful sync (2.4.x)', versionLine: '2.4' }
 ];
 
 function readLog(scenario) {

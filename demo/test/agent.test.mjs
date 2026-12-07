@@ -9,7 +9,7 @@ import { cases, workflowInput } from '../cases.cjs';
 import workflow from '../workflow.cjs';
 import related from '../related-tickets.cjs';
 
-test('actual SDK Runner makes a read-only tool call before accepting a structured explanation', async t => {
+test('the SDK provides a read-only article tool the agent can choose to call', async t => {
   const received = [];
   const answer = { blocks: [
     { type: 'paragraph', text: 'Open the affected connector and run its 2.4 connection status check.', source_id: null, items: [] },
@@ -40,9 +40,9 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
   t.after(() => server.close());
   const provider = new OpenAIProvider({ apiKey: 'local-test-only', baseURL: 'http://127.0.0.1:' + server.address().port + '/v1' });
   const generate = createAgentNote({ model: 'gpt-4.1-mini-2025-04-14', modelProvider: provider });
-  const input = workflowInput(cases[0]);
+  const input = workflowInput(cases.find(entry => entry.key === 'SUP-110'));
   const plan = workflow.makePlan(input);
-  const result = await generate(plan.evidence, related.findCandidates(input), plan.articleCandidates, plan.versionVerified);
+  const result = await generate(plan.evidence, related.findCandidates(input), plan.articleCandidates);
 
   assert.equal(received.length, 2);
   assert.equal(received[0].path, '/v1/responses');
@@ -50,11 +50,12 @@ test('actual SDK Runner makes a read-only tool call before accepting a structure
   const instructions = readFileSync(new URL('../support-agent-instructions.md', import.meta.url), 'utf8').trim();
   assert.ok(instructions.length > 0);
   assert.equal(received[0].body.instructions, instructions);
-  assert.equal(received[0].body.tool_choice.name, 'get_version_compatible_articles');
+  assert.ok(!received[0].body.tool_choice || received[0].body.tool_choice === 'auto');
   const request = JSON.stringify(received[0].body.input);
-  assert.doesNotMatch(request, /kb-24|HIST-20[3-6]|HIST-21[3-6]/);
+  assert.match(request, /Ran the connector connection status check/);
+  assert.doesNotMatch(request, /kb-24|HIST-204|HIST-206|HIST-216/);
   assert.deepEqual([...new Set(request.match(/HIST-\d+/g))].sort(),
-    ['HIST-201', 'HIST-202', 'HIST-207', 'HIST-208', 'HIST-209', 'HIST-210', 'HIST-211', 'HIST-212']);
+    ['HIST-201', 'HIST-202', 'HIST-203', 'HIST-205', 'HIST-207', 'HIST-208', 'HIST-209', 'HIST-210', 'HIST-211', 'HIST-212', 'HIST-213', 'HIST-214', 'HIST-215']);
   const callOutput = received[1].body.input.find(i => i.type === 'function_call_output');
   assert.match(JSON.stringify(received[0].body.input), /connector_version=2\.4\.1/);
   assert.match(JSON.stringify(callOutput), /kb-24/);
