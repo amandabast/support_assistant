@@ -7,7 +7,7 @@ const { cases, workflowInput } = require('./cases.cjs');
 const { tickets } = require('./fixtures/completed-tickets.json');
 const { articles, readArticle } = require('./fixtures/source-files.cjs');
 const { runWorkflow } = require('./workflow.cjs');
-const defaultModel = 'gpt-4.1-mini-2025-04-14';
+const defaultModel = 'gpt-6-luna';
 
 const staticFiles = {
   '/': ['index.html', 'text/html'],
