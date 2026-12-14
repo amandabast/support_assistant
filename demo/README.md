@@ -13,7 +13,20 @@ Open http://127.0.0.1:3000. The demo reads `OPENAI_API_KEY` from the shared `.en
 OPENAI_API_KEY=YOUR_KEY_HERE
 ```
 
-The .env file is ignored by Git and not served by the app. Restart after editing it. The HTTP server binds to 127.0.0.1, accepts only prewritten fixture IDs from the browser, does not store tickets, and does not connect to external ticketing or documentation tools. SDK tracing is disabled for this demo.
+The .env file is ignored by Git and not served by the app. Restart after editing it. The HTTP server binds to 127.0.0.1, accepts only prewritten fixture IDs from the browser, does not store tickets, and does not connect to external ticketing or documentation tools. SDK tracing is off by default.
+
+## Monitor agent runs
+
+In PowerShell, start the demo with tracing enabled:
+
+```powershell
+$env:DEMO_TRACING = '1'
+npm --prefix demo start
+```
+
+You can also put `DEMO_TRACING=1` in `demo/.env` and restart the server. Select **SUP-112** and click **Suggest next step**. The server prints a trace ID with the ticket key. In the [OpenAI Traces dashboard](https://platform.openai.com/traces), select the project tied to the API key and find the ID or open the latest **Support Assistant Demo** trace. Traces export in batches, so the result can appear in the demo before the trace appears in the dashboard.
+
+The timeline includes model calls, article tool calls when used, and **Validate recommendation and resolve sources** when the model produces a result. Trace metadata contains the synthetic ticket key. Model and tool inputs and outputs are excluded from the trace. To disable tracing, remove `DEMO_TRACING` from the shell or `demo/.env` where you set it and restart.
 
 ## Quick checks
 

@@ -9,10 +9,14 @@ function makePlan({ ticket, log, previousAttempts = [], additionalEvidence = [],
   };
 }
 
-async function runWorkflow(input, generateNote) {
+async function runWorkflow(input, generateNote, runValidation = validate => validate()) {
   const plan = makePlan(input);
   const candidates = findCandidates(input);
   const note = await generateNote(plan.evidence, candidates, plan.articleCandidates);
+  return runValidation(() => validateRecommendation(note, plan, candidates));
+}
+
+function validateRecommendation(note, plan, candidates) {
   const blocks = note?.blocks;
   if (!Array.isArray(blocks) || !blocks.length) throw invalidResponse();
 

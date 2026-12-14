@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
-import { OpenAIProvider } from '@openai/agents';
-import { createAgentNote } from '../agent.mjs';
+import { getGlobalTraceProvider, OpenAIProvider } from '@openai/agents';
+import { createAgentNote, createDemoRecommendation } from '../agent.mjs';
 import { cases, workflowInput } from '../cases.cjs';
 import workflow from '../workflow.cjs';
 import related from '../related-tickets.cjs';
@@ -99,4 +99,46 @@ test('historical explanation sees the completed resolution and does not call an 
   assert.equal(result.blocks[0].text, answer.blocks[0].text);
   assert.equal(result.blocks[1].href, '/tickets/HIST-203');
   assert.match(result.blocks[2].sourceText, /source outage/);
+});
+
+test('an invalid recommendation records a failed validation span in its ticket trace', async t => {
+  const exported = [];
+  let modelCalls = 0;
+  t.mock.method(globalThis, 'fetch', async (request, options) => {
+    const url = new URL(request instanceof Request ? request.url : request);
+    if (url.pathname === '/v1/traces/ingest') {
+      exported.push(...JSON.parse(options.body).data);
+      return new Response(null, { status: 204 });
+    }
+    assert.equal(url.pathname, '/v1/responses');
+    const output = modelCalls++ === 0 ? [{
+      type: 'function_call', id: 'fc_trace', call_id: 'call_trace',
+      name: 'get_version_compatible_articles', arguments: '{}', status: 'completed'
+    }] : [{
+      type: 'message', id: 'msg_trace', role: 'assistant', status: 'completed',
+      content: [{ type: 'output_text', text: '{"blocks":[]}', annotations: [] }]
+    }];
+    return Response.json({
+      id: 'resp_trace_' + modelCalls, object: 'response', status: 'completed',
+      model: 'gpt-4.1-mini-2025-04-14', output
+    });
+  });
+  const ticket = cases.find(c => c.key === 'SUP-112');
+  const recommend = createDemoRecommendation({
+    apiKey: 'test-key', model: 'gpt-4.1-mini-2025-04-14', tracingEnabled: true
+  });
+  await assert.rejects(recommend(ticket), /valid sourced recommendation/);
+  await getGlobalTraceProvider().forceFlush();
+
+  assert.equal(modelCalls, 2);
+  const traces = exported.filter(item => item.object === 'trace');
+  assert.equal(traces.length, 1);
+  assert.equal(traces[0].metadata.ticket, ticket.key);
+  const spans = exported.filter(item => item.object === 'trace.span');
+  assert.ok(spans.every(span => span.trace_id === traces[0].id));
+  const articleLookup = spans.find(span => span.span_data.name === 'get_version_compatible_articles');
+  assert.equal(articleLookup.span_data.input, '');
+  assert.equal(articleLookup.span_data.output, '');
+  const validation = spans.find(span => span.span_data.name === 'Validate recommendation and resolve sources');
+  assert.match(validation.error.message, /valid sourced recommendation/);
 });

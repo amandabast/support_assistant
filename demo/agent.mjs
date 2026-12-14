@@ -1,8 +1,11 @@
-import { Agent, Runner, tool, OpenAIProvider } from '@openai/agents';
+import { Agent, Runner, tool, OpenAIProvider, withCustomSpan, withTrace } from '@openai/agents';
 import { z } from 'zod';
 import { readFileSync } from 'node:fs';
 import sources from './fixtures/source-files.cjs';
+import { workflowInput } from './cases.cjs';
+import { runWorkflow } from './workflow.cjs';
 
+const workflowName = 'Support Assistant Demo';
 const articleToolName = 'get_version_compatible_articles';
 const outputType = z.object({
   blocks: z.array(z.object({
@@ -13,10 +16,15 @@ const outputType = z.object({
   }))
 });
 
-export function createAgentNote({ apiKey, model, modelProvider = new OpenAIProvider({ apiKey }) }) {
+export function createAgentNote({ apiKey, model, tracingEnabled = false, modelProvider = new OpenAIProvider({ apiKey }) }) {
   const instructions = readFileSync(new URL('./support-agent-instructions.md', import.meta.url), 'utf8').trim();
   if (!instructions) throw new Error('demo/support-agent-instructions.md is empty');
-  const runner = new Runner({ modelProvider, tracingDisabled: true, traceIncludeSensitiveData: false });
+  const runner = new Runner({
+    modelProvider,
+    workflowName,
+    tracingDisabled: !tracingEnabled,
+    traceIncludeSensitiveData: false
+  });
   return async (evidence, candidates, articleCandidates) => {
     const context = evidence.map(({ id, kind, text, version }) => ({ id, kind, text, version }));
     const hasArticles = articleCandidates.length > 0;
@@ -42,4 +50,16 @@ export function createAgentNote({ apiKey, model, modelProvider = new OpenAIProvi
     }), { maxTurns: 3, signal: AbortSignal.timeout(20000) });
     return result.finalOutput;
   };
+}
+
+export function createDemoRecommendation({ apiKey, tracingEnabled, ...agentOptions }) {
+  const generateNote = createAgentNote({ apiKey, tracingEnabled, ...agentOptions });
+  if (!tracingEnabled) return ticket => runWorkflow(workflowInput(ticket), generateNote);
+
+  return ticket => withTrace(workflowName, async trace => {
+    console.log(`OpenAI trace for ${ticket.key}: ${trace.traceId}`);
+    return runWorkflow(workflowInput(ticket), generateNote, validate =>
+      withCustomSpan(async () => validate(), { data: { name: 'Validate recommendation and resolve sources' } })
+    );
+  }, { tracingApiKey: apiKey, metadata: { ticket: ticket.key } });
 }

@@ -117,7 +117,10 @@ async function readJson(req) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
-function createDemoServer({ generateNote = null } = {}) {
+function createDemoServer({
+  generateNote = null,
+  recommend = generateNote && (ticket => runWorkflow(workflowInput(ticket), generateNote))
+} = {}) {
   const caseList = {
     cases: cases.map(({ id, key, title, label, report, previousAttempts, log, additionalEvidence }) => ({
       id, key, title, label, report, previousAttempts, log, additionalEvidence
@@ -172,9 +175,9 @@ function createDemoServer({ generateNote = null } = {}) {
     }
     const c = caseById.get(body?.caseId);
     if (!c) return json(res, 404, { error: 'Unknown demo ticket.' });
-    if (!generateNote) return json(res, 503, { error: 'Set OPENAI_API_KEY to use the troubleshooting assistant.' });
+    if (!recommend) return json(res, 503, { error: 'Set OPENAI_API_KEY to use the troubleshooting assistant.' });
     try {
-      return json(res, 200, await runWorkflow(workflowInput(c), generateNote));
+      return json(res, 200, await recommend(c));
     } catch {
       return json(res, 502, { error: 'The agent could not return a recommendation. Try again.' });
     }
@@ -198,18 +201,24 @@ function startupEnv() {
 }
 
 async function start(env = startupEnv()) {
-  let generateNote;
+  let recommend;
+  const tracingEnabled = env.DEMO_TRACING === '1';
   if (env.OPENAI_API_KEY) {
-    const { createAgentNote } = await import('./agent.mjs');
-    generateNote = createAgentNote({ apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL || defaultModel });
+    const { createDemoRecommendation } = await import('./agent.mjs');
+    recommend = createDemoRecommendation({
+      apiKey: env.OPENAI_API_KEY,
+      model: env.OPENAI_MODEL || defaultModel,
+      tracingEnabled
+    });
   }
   const port = Number(env.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Set PORT to a valid TCP port.');
-  const server = createDemoServer({ generateNote });
+  const server = createDemoServer({ recommend });
   server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? 'Port already in use. Try PORT=3001.' : 'Could not start demo.'); process.exitCode = 1; });
   server.listen(port, '127.0.0.1', () => {
     console.log('Open http://127.0.0.1:' + port);
-    console.log(generateNote ? 'OpenAI project key configured.' : 'Set OPENAI_API_KEY in the shared .env or demo/.env to enable recommendations.');
+    console.log(recommend ? 'OpenAI project key configured.' : 'Set OPENAI_API_KEY in the shared .env or demo/.env to enable recommendations.');
+    if (recommend && tracingEnabled) console.log('OpenAI tracing enabled. Trace IDs will appear here.');
   });
   return server;
 }
